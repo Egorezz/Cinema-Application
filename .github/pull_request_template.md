@@ -14,7 +14,7 @@
 
 ## How to check manually
 ```bash
-flutter run -d chrome --dart-define-from-file=env/dev.json
+flutter run -d chrome --web-port=3000 --dart-define-from-file=env/dev.json
 ```
 <!-- steps → expected result -->
 

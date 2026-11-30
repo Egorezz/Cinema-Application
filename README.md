@@ -98,7 +98,7 @@ The backend runs locally in Docker via the Supabase CLI (pinned in `package.json
    Copy-Item env\example.json env\dev.json         # Windows PowerShell
    ```
 4. Print the local values: `npx supabase status -o env`. Open `env/dev.json` (never edit `env/example.json` — it is the committed template) and set `SUPABASE_URL` to the `API_URL` value and `SUPABASE_ANON_KEY` to the `ANON_KEY` value.
-5. Run the app: `flutter pub get`, then `flutter run -d chrome --dart-define-from-file=env/dev.json`.
+5. Run the app: `flutter pub get`, then `flutter run -d chrome --web-port=3000 --dart-define-from-file=env/dev.json`.
 
 | Service | URL |
 |---|---|
@@ -121,6 +121,19 @@ npx supabase migration new <name>  # new migration
 - Dev logins (local only): `admin@cinema.local` / `admin12345` (admin), `user@cinema.local` / `user12345` (regular user). Never run `supabase db push --include-seed` against the cloud project.
 - Sources are third-party demo hosts (Mux, Unified Streaming, Shaka, MDN) that send CORS headers; the full playback/CORS check is card 6.14.
 
+**Auth (local):**
+- Email confirmation is on: a new user must open the link from the email before password sign-in works.
+- The dev app must run on a fixed origin: `flutter run -d chrome --web-port=3000 ...`. `site_url` is `http://localhost:3000`; redirects are allowed to any path on `http://localhost:3000` and `http://127.0.0.1:3000` only. If port 3000 is busy Flutter does not fall back — find the process with `netstat -ano | findstr :3000`. Open the app at `http://localhost:3000`, not `127.0.0.1`: emails link to `site_url`, and the PKCE code verifier is stored per origin, so a sign-in started on `127.0.0.1` cannot finish on `localhost`.
+- All emails land in Mailpit: http://localhost:54324.
+- Russian templates (confirm signup, magic link, password reset) live in `supabase/templates/` and are wired in `supabase/config.toml`. To change one: edit the file, then `npx supabase stop` and `npx supabase start`.
+- Known gap: invite, email change and reauthentication emails still use the default English templates.
+
+**Prod auth checklist (card 0.4):**
+- Set Site URL to the prod domain and Redirect URLs to `https://<domain>/**` (no localhost entries by default).
+- Paste the templates in Dashboard -> Auth -> Email Templates (subjects from `supabase/config.toml`, bodies from `supabase/templates/`). Do **not** run `npx supabase config push` with this file as is: it uploads the whole `[auth]` section and would reset prod Site URL and Redirect URLs to localhost.
+- Configure custom SMTP (the default Supabase SMTP is rate-limited and sends only to team members).
+- Enable email confirmations.
+
 **Rules:** the schema changes only through migrations (`supabase/migrations/`), never through Studio.
 
 **Troubleshooting:**
@@ -135,7 +148,7 @@ npx supabase migration new <name>  # new migration
 
 ```bash
 flutter pub get
-flutter run -d chrome --dart-define-from-file=env/dev.json   # dev
+flutter run -d chrome --web-port=3000 --dart-define-from-file=env/dev.json   # dev
 flutter analyze
 dart format .
 flutter test                                            # unit + widget tests
