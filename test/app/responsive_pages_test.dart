@@ -7,6 +7,8 @@ import 'package:cinema_app/core/ui/widgets/error_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/fake_auth_repository.dart';
+
 void main() {
   Future<void> pumpAt(WidgetTester tester, String location, Size size) async {
     tester.view
@@ -16,7 +18,13 @@ void main() {
     final router = createRouter(initialLocation: location);
     addTearDown(router.dispose);
     // A new key per location: CinemaApp must not swap its router in place.
-    await tester.pumpWidget(CinemaApp(key: ValueKey(location), router: router));
+    await tester.pumpWidget(
+      CinemaApp(
+        key: ValueKey(location),
+        dependencies: fakeDependencies(),
+        router: router,
+      ),
+    );
     await tester.pumpAndSettle();
   }
 

@@ -2,9 +2,11 @@ import 'package:cinema_app/app/app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/fake_auth_repository.dart';
+
 void main() {
   testWidgets('TC1: CinemaApp shows the home page on start', (tester) async {
-    await tester.pumpWidget(const CinemaApp());
+    await tester.pumpWidget(CinemaApp(dependencies: fakeDependencies()));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('home_page')), findsOneWidget);
@@ -13,7 +15,7 @@ void main() {
   testWidgets('TC14: CinemaApp wires a light theme and no dark theme', (
     tester,
   ) async {
-    await tester.pumpWidget(const CinemaApp());
+    await tester.pumpWidget(CinemaApp(dependencies: fakeDependencies()));
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.theme, isNotNull);

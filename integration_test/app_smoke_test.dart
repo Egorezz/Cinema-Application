@@ -9,7 +9,7 @@ void main() {
   testWidgets('TC5: real main() boots in Chrome with path URLs (no #)', (
     tester,
   ) async {
-    app.main();
+    await app.main();
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('home_page')), findsOneWidget);

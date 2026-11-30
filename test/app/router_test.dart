@@ -6,11 +6,15 @@ import 'package:cinema_app/core/ui/not_found_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/fake_auth_repository.dart';
+
 void main() {
   Future<void> pumpAt(WidgetTester tester, String location) async {
     final router = createRouter(initialLocation: location);
     addTearDown(router.dispose);
-    await tester.pumpWidget(CinemaApp(router: router));
+    await tester.pumpWidget(
+      CinemaApp(dependencies: fakeDependencies(), router: router),
+    );
     await tester.pumpAndSettle();
   }
 
