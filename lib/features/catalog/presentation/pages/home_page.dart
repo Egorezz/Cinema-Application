@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 class HomePage extends StatelessWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this._headerActions = const []});
+
+  final List<Widget> _headerActions;
 
   @override
   Widget build(BuildContext context) {
@@ -13,7 +15,7 @@ class HomePage extends StatelessWidget {
       key: const Key('home_page'),
       body: CustomScrollView(
         slivers: [
-          const AppSliverHeader(),
+          AppSliverHeader(actions: _headerActions),
           SliverFillRemaining(
             hasScrollBody: false,
             child: Center(

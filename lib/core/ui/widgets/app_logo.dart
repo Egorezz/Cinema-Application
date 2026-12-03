@@ -21,12 +21,17 @@ class AppLogo extends StatelessWidget {
           ),
         ),
         const SizedBox(width: AppSpacing.s),
-        Text(
-          AppStrings.brandName,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            letterSpacing: 2,
-            fontWeight: FontWeight.w800,
-            color: AppColors.onHeader,
+        Flexible(
+          child: Text(
+            AppStrings.brandName,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.clip,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              letterSpacing: 2,
+              fontWeight: FontWeight.w800,
+              color: AppColors.onHeader,
+            ),
           ),
         ),
       ],
