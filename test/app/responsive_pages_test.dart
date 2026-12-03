@@ -44,7 +44,7 @@ void main() {
     ) async {
       await pumpAt(tester, AppRoutes.home, size);
       expect(tester.takeException(), isNull);
-      expect(find.byType(AppButton), findsOneWidget);
+      expect(find.byType(AppButton), findsNWidgets(2));
 
       await pumpAt(tester, AppRoutes.about, size);
       expect(tester.takeException(), isNull);

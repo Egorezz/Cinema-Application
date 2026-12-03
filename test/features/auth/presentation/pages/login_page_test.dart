@@ -1,0 +1,196 @@
+import 'dart:async';
+
+import 'package:cinema_app/app/app.dart';
+import 'package:cinema_app/app/di.dart';
+import 'package:cinema_app/app/router.dart';
+import 'package:cinema_app/core/l10n/auth_strings.dart';
+import 'package:cinema_app/core/router/app_routes.dart';
+import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
+import 'package:cinema_app/features/auth/domain/failures/auth_failure.dart';
+import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _MockAuthRepository extends Mock implements AuthRepository;
+
+void main() {
+  const email = 'user@cinema.local';
+  const password = 'user12345';
+  const user = AuthUser(id: 'u1', email: email);
+  const emailField = Key('login_email');
+  const passwordField = Key('login_password');
+  const submit = Key('login_submit');
+  const formError = Key('auth_form_error');
+
+  late _MockAuthRepository repository;
+
+  setUp(() {
+    repository = _MockAuthRepository();
+    when(() => repository.currentUser).thenReturn(null);
+    when(() => repository.authStateChanges())
+        .thenAnswer((_) => const Stream.empty());
+  });
+
+  void stubSignIn(Future<AuthUser> Function() answer) {
+    when(
+      () => repository.signIn(
+        email: any(named: 'email'),
+        password: any(named: 'password'),
+      ),
+    ).thenAnswer((_) => answer());
+  }
+
+  Future<void> pumpLogin(WidgetTester tester) async {
+    tester.view
+      ..physicalSize = const Size(800, 1000)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final router = createRouter(initialLocation: AppRoutes.login);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      CinemaApp(
+        dependencies: AppDependencies(authRepository: repository),
+        router: router,
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> fillAndSubmit(WidgetTester tester) async {
+    await tester.enterText(find.byKey(emailField), email);
+    await tester.enterText(find.byKey(passwordField), password);
+    await tester.tap(find.byKey(submit));
+    await tester.pump();
+  }
+
+  testWidgets('TC39: the password field keeps autofill and has the eye', (
+    tester,
+  ) async {
+    await pumpLogin(tester);
+
+    final editable = tester.widget<EditableText>(
+      find.descendant(
+        of: find.byKey(passwordField),
+        matching: find.byType(EditableText),
+      ),
+    );
+
+    expect(editable.autofillHints, [AutofillHints.password]);
+    expect(find.byTooltip(AuthStrings.showPassword), findsOneWidget);
+  });
+
+  testWidgets('TC34: an email error disappears once the email is valid', (
+    tester,
+  ) async {
+    await pumpLogin(tester);
+    await tester.tap(find.byKey(submit));
+    await tester.pump();
+    expect(find.text(AuthStrings.emailRequired), findsOneWidget);
+
+    await tester.enterText(find.byKey(emailField), email);
+    await tester.pump();
+
+    expect(find.text(AuthStrings.emailRequired), findsNothing);
+  });
+
+  testWidgets('TC9:empty fields show required errors and never sign in', (
+    tester,
+  ) async {
+    await pumpLogin(tester);
+
+    await tester.tap(find.byKey(submit));
+    await tester.pump();
+
+    expect(find.text(AuthStrings.emailRequired), findsOneWidget);
+    expect(find.text(AuthStrings.passwordRequired), findsOneWidget);
+    verifyNever(
+      () => repository.signIn(
+        email: any(named: 'email'),
+        password: any(named: 'password'),
+      ),
+    );
+  });
+
+  testWidgets('TC10: pending sign-in shows a spinner and disables the form', (
+    tester,
+  ) async {
+    final pending = Completer<AuthUser>();
+    stubSignIn(() => pending.future);
+    await pumpLogin(tester);
+
+    await fillAndSubmit(tester);
+
+    expect(
+      find.descendant(
+        of: find.byKey(submit),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    final button = tester.widget<FilledButton>(
+      find.descendant(
+        of: find.byKey(submit),
+        matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+      ),
+    );
+    expect(button.onPressed, isNull);
+    for (final field in [emailField, passwordField]) {
+      final textField = tester.widget<TextField>(
+        find.descendant(
+          of: find.byKey(field),
+          matching: find.byType(TextField),
+        ),
+      );
+      expect(textField.enabled, isFalse);
+    }
+
+    pending.complete(user);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('TC11: unconfirmed email shows its message above the button', (
+    tester,
+  ) async {
+    stubSignIn(() async => throw const EmailNotConfirmedFailure());
+    await pumpLogin(tester);
+
+    await fillAndSubmit(tester);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Text>(find.byKey(formError)).data,
+      AuthStrings.emailNotConfirmed,
+    );
+  });
+
+  testWidgets('TC12: successful sign-in navigates home', (tester) async {
+    stubSignIn(() async => user);
+    await pumpLogin(tester);
+
+    await fillAndSubmit(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('home_page')), findsOneWidget);
+    verify(() => repository.signIn(email: email, password: password)).called(1);
+  });
+
+  for (final failure in const <AuthFailure>[
+    InvalidCredentialsFailure(),
+    AuthNetworkFailure(),
+    RateLimitedFailure(),
+    UnknownAuthFailure(),
+  ]) {
+    testWidgets('TC26: ${failure.runtimeType} is shown above the button', (
+      tester,
+    ) async {
+      stubSignIn(() async => throw failure);
+      await pumpLogin(tester);
+
+      await fillAndSubmit(tester);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<Text>(find.byKey(formError)).data, failure.message);
+    });
+  }
+}
