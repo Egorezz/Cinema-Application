@@ -134,6 +134,13 @@ npx supabase migration new <name>  # new migration
 - App-wide session state: `AuthCubit` at the app root (`lib/features/auth/presentation/cubit/`), fed by `AuthRepository.authStateChanges()`. Supabase auth errors are mapped to typed `AuthFailure`s with Russian messages in `lib/features/auth/data/mappers/`.
 - Auth uses the PKCE flow (SDK default on web): open the email-confirmation link in the same browser where sign-up started.
 
+**Auth (screens):**
+- `/login` and `/register` (email + password); the home header shows «Войти», or the user's email and «Выйти» when signed in.
+- Log in locally with the seed user `user@cinema.local` / `user12345`.
+- Register locally: open `http://localhost:3000/register`, submit a new email (password ≥ 6 chars) → «Проверьте почту». Open Mailpit http://localhost:54324 and click the link **in the same browser** (PKCE) → the app opens on `/` signed in. A link opened in another browser confirms the email but gives no session: log in manually.
+
+- Login keeps browser autofill (save and fill passwords) and has the show-password toggle; toggling it on a focused field drops and restores focus to dodge a Flutter web autofill bug (the field locked up after repeated toggles). Register password fields opt out of autofill, so no strong-password generation.
+
 **Prod auth checklist (card 0.4):**
 - Set Site URL to the prod domain and Redirect URLs to `https://<domain>/**` (no localhost entries by default).
 - Paste the templates in Dashboard -> Auth -> Email Templates (subjects from `supabase/config.toml`, bodies from `supabase/templates/`). Do **not** run `npx supabase config push` with this file as is: it uploads the whole `[auth]` section and would reset prod Site URL and Redirect URLs to localhost.
