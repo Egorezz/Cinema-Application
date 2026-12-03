@@ -25,6 +25,17 @@ void main() {
     expect(find.byKey(const Key('home_page')), findsNothing);
   });
 
+  for (final (path, pageKey) in const [
+    (AppRoutes.login, 'login_page'),
+    (AppRoutes.register, 'register_page'),
+  ]) {
+    testWidgets('TC17: deep link $path opens its page', (tester) async {
+      await pumpAt(tester, path);
+
+      expect(find.byKey(Key(pageKey)), findsOneWidget);
+    });
+  }
+
   testWidgets('TC3: unknown path shows NotFoundPage with a way home', (
     tester,
   ) async {

@@ -1,3 +1,4 @@
+import 'package:cinema_app/core/l10n/strings.dart';
 import 'package:cinema_app/main.dart' as app;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,7 +15,7 @@ void main() {
 
     expect(find.byKey(const Key('home_page')), findsOneWidget);
 
-    await tester.tap(find.byType(TextButton));
+    await tester.tap(find.text(AppStrings.aboutLink));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('about_page')), findsOneWidget);
