@@ -139,7 +139,12 @@ class _RegisterPageState extends State<RegisterPage> {
                         AppButton.text(
                           key: const Key('register_existing_forgot_password'),
                           label: AuthStrings.forgotPasswordLink,
-                          onPressed: () => context.go(AppRoutes.forgotPassword),
+                          onPressed: () => context.go(
+                            withReturnTo(
+                              AppRoutes.forgotPassword,
+                              _returnTo(context),
+                            ),
+                          ),
                         ),
                       ],
                     ),

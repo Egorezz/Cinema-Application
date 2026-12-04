@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cinema_app/core/l10n/auth_strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
+import 'package:cinema_app/core/router/return_path.dart';
 import 'package:cinema_app/core/ui/theme/app_spacing.dart';
 import 'package:cinema_app/core/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
@@ -31,10 +32,14 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     super.dispose();
   }
 
+  String? _returnTo(BuildContext context) => safeReturnPath(
+    GoRouterState.of(context).uri.queryParameters[AppRoutes.returnToParam],
+  );
+
   void _submit(BuildContext context) {
     final cubit = context.read<ForgotPasswordCubit>()..clearFailure();
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    unawaited(cubit.submit(email: _email.text));
+    unawaited(cubit.submit(email: _email.text, returnTo: _returnTo(context)));
   }
 
   @override
@@ -113,7 +118,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                       AppButton.text(
                         key: const Key('forgot_password_to_login'),
                         label: AuthStrings.toLogin,
-                        onPressed: () => context.go(AppRoutes.login),
+                        onPressed: () => context.go(
+                          withReturnTo(AppRoutes.login, _returnTo(context)),
+                        ),
                       ),
                     ],
                   ),

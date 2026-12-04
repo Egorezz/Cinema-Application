@@ -13,6 +13,7 @@ class FakeAuthRepository implements AuthRepository {
   final _recoveries = StreamController<void>.broadcast();
   AuthUser? _currentUser;
   String? lastResetEmail;
+  String? lastResetReturnTo;
   String? lastNewPassword;
 
   @override
@@ -51,8 +52,12 @@ class FakeAuthRepository implements AuthRepository {
   Stream<void> passwordRecoveryRequests() => _recoveries.stream;
 
   @override
-  Future<void> sendPasswordReset({required String email}) async {
+  Future<void> sendPasswordReset({
+    required String email,
+    String? returnTo,
+  }) async {
     lastResetEmail = email;
+    lastResetReturnTo = returnTo;
   }
 
   @override

@@ -1,5 +1,6 @@
 import 'dart:developer';
 
+import 'package:cinema_app/core/router/return_path.dart';
 import 'package:cinema_app/features/auth/data/mappers/auth_failure_mapper.dart';
 import 'package:cinema_app/features/auth/data/mappers/auth_user_mapper.dart';
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
@@ -81,15 +82,24 @@ class SupabaseAuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<void> sendPasswordReset({required String email}) async {
+  Future<void> sendPasswordReset({
+    required String email,
+    String? returnTo,
+  }) async {
     try {
       await _auth.resetPasswordForEmail(
         email.trim(),
-        redirectTo: _passwordResetRedirectUrl,
+        redirectTo: _resetRedirect(returnTo),
       );
     } on Object catch (e) {
       throw mapAuthError(e);
     }
+  }
+
+  String _resetRedirect(String? returnTo) {
+    final redirect = Uri.parse(_passwordResetRedirectUrl);
+    final target = withReturnTo(redirect.path, returnTo);
+    return redirect.resolve(target).toString();
   }
 
   @override

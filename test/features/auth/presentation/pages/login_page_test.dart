@@ -210,6 +210,21 @@ void main() {
     expect(find.byKey(const Key('forgot_password_page')), findsOneWidget);
   });
 
+  testWidgets('TC64: the forgot-password link keeps the return path', (
+    tester,
+  ) async {
+    await pumpLogin(tester, location: '/login?from=%2Fwatch%2F1');
+
+    await tester.tap(find.byKey(const Key('login_forgot_password')));
+    await tester.pumpAndSettle();
+
+    final page = find.byKey(const Key('forgot_password_page'));
+    expect(
+      GoRouter.of(tester.element(page)).state.uri.queryParameters['from'],
+      '/watch/1',
+    );
+  });
+
   for (final failure in const <AuthFailure>[
     InvalidCredentialsFailure(),
     AuthNetworkFailure(),

@@ -9,11 +9,14 @@ class ForgotPasswordCubit extends Cubit<ForgotPasswordState> {
 
   final AuthRepository _repository;
 
-  Future<void> submit({required String email}) async {
+  Future<void> submit({required String email, String? returnTo}) async {
     if (state.status == AuthFormStatus.submitting) return;
     emit(const ForgotPasswordState(status: AuthFormStatus.submitting));
     try {
-      await _repository.sendPasswordReset(email: email.trim());
+      await _repository.sendPasswordReset(
+        email: email.trim(),
+        returnTo: returnTo,
+      );
       if (isClosed) return;
       emit(const ForgotPasswordState(status: AuthFormStatus.success));
     } on AuthFailure catch (failure) {

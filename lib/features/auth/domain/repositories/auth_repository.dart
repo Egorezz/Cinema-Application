@@ -17,7 +17,7 @@ abstract interface class AuthRepository {
 
   Stream<void> passwordRecoveryRequests();
 
-  Future<void> sendPasswordReset({required String email});
+  Future<void> sendPasswordReset({required String email, String? returnTo});
 
   Future<void> updatePassword({required String password});
 }

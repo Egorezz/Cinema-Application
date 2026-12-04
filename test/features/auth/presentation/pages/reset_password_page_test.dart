@@ -11,6 +11,7 @@ import 'package:cinema_app/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../helpers/fake_auth_repository.dart';
@@ -48,7 +49,11 @@ void main() {
         .thenAnswer((_) => answer());
   }
 
-  Future<void> pumpPage(WidgetTester tester, {bool recovering = true}) async {
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    bool recovering = true,
+    String location = AppRoutes.resetPassword,
+  }) async {
     tester.view
       ..physicalSize = const Size(800, 1000)
       ..devicePixelRatio = 1;
@@ -59,7 +64,7 @@ void main() {
           authRepository: repository,
           adminAccessRepository: FakeAdminAccessRepository(),
         ),
-        initialLocation: AppRoutes.resetPassword,
+        initialLocation: location,
       ),
     );
     await tester.pumpAndSettle();
@@ -182,6 +187,41 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('reset_password_done')), findsOneWidget);
+  });
+
+  group('TC65: the return path survives the reset page', () {
+    const location = '/reset-password?from=%2Fwatch%2F1';
+
+    String? fromOf(WidgetTester tester, Key page) =>
+        GoRouter.of(tester.element(find.byKey(page)))
+            .state
+            .uri
+            .queryParameters['from'];
+
+    testWidgets('success leads to login with it', (tester) async {
+      stubUpdate(() async {
+        when(() => repository.currentUser).thenReturn(null);
+        changes.add(null);
+      });
+      await pumpPage(tester, location: location);
+      await fillAndSubmit(tester);
+
+      await tester.tap(find.byKey(const Key('reset_password_to_login')));
+      await tester.pumpAndSettle();
+
+      expect(fromOf(tester, const Key('login_page')), '/watch/1');
+    });
+
+    testWidgets('an invalid link leads to forgot-password with it', (
+      tester,
+    ) async {
+      await pumpPage(tester, recovering: false, location: location);
+
+      await tester.tap(find.text(AuthStrings.requestNewLink));
+      await tester.pumpAndSettle();
+
+      expect(fromOf(tester, const Key('forgot_password_page')), '/watch/1');
+    });
   });
 
   testWidgets('TC61: a new submit attempt clears the previous server error', (

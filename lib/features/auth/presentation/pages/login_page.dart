@@ -109,7 +109,12 @@ class _LoginPageState extends State<LoginPage> {
                       child: AppButton.text(
                         key: const Key('login_forgot_password'),
                         label: AuthStrings.forgotPasswordLink,
-                        onPressed: () => context.go(AppRoutes.forgotPassword),
+                        onPressed: () => context.go(
+                          withReturnTo(
+                            AppRoutes.forgotPassword,
+                            _returnTo(context),
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.m),

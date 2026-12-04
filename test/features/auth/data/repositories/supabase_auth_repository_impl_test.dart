@@ -233,6 +233,28 @@ void main() {
     );
   });
 
+  test('TC62: sendPasswordReset carries a safe return path in the '
+      'redirect URL', () async {
+    when(
+      () => auth.resetPasswordForEmail(
+        any(),
+        redirectTo: any(named: 'redirectTo'),
+      ),
+    ).thenAnswer((_) async {});
+
+    await repository.sendPasswordReset(email: 'a@b.c', returnTo: '/watch/1');
+    await repository.sendPasswordReset(email: 'a@b.c', returnTo: '//evil.com');
+
+    verify(
+      () => auth.resetPasswordForEmail(
+        'a@b.c',
+        redirectTo: '$resetUrl?from=%2Fwatch%2F1',
+      ),
+    ).called(1);
+    verify(() => auth.resetPasswordForEmail('a@b.c', redirectTo: resetUrl))
+        .called(1);
+  });
+
   test('TC43: updatePassword sends the new password and maps '
       'same_password', () async {
     when(

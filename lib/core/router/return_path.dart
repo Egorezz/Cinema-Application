@@ -16,3 +16,13 @@ String? safeReturnPath(String? from) {
   if (_authFlowPaths.contains(uri.path)) return null;
   return from;
 }
+
+String withReturnTo(String path, String? from) {
+  final returnTo = safeReturnPath(from);
+  return Uri(
+    path: path,
+    queryParameters: returnTo == null
+        ? null
+        : {AppRoutes.returnToParam: returnTo},
+  ).toString();
+}

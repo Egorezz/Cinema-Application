@@ -17,8 +17,12 @@ void main() {
   setUp(() => repository = _MockAuthRepository());
 
   void stubReset(Future<void> Function() answer) {
-    when(() => repository.sendPasswordReset(email: any(named: 'email')))
-        .thenAnswer((_) => answer());
+    when(
+      () => repository.sendPasswordReset(
+        email: any(named: 'email'),
+        returnTo: any(named: 'returnTo'),
+      ),
+    ).thenAnswer((_) => answer());
   }
 
   group('TC46: submit', () {
