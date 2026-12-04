@@ -27,7 +27,7 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Format
         run: dart format --output=none --set-exit-if-changed $(ls -d lib test integration_test test_driver 2>/dev/null)
