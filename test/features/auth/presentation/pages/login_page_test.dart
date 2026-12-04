@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:cinema_app/app/app.dart';
 import 'package:cinema_app/app/di.dart';
-import 'package:cinema_app/app/router.dart';
 import 'package:cinema_app/core/l10n/auth_strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
@@ -10,7 +9,10 @@ import 'package:cinema_app/features/auth/domain/failures/auth_failure.dart';
 import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+
+import '../../../../helpers/fake_auth_repository.dart';
 
 class _MockAuthRepository extends Mock implements AuthRepository;
 
@@ -41,17 +43,21 @@ void main() {
     ).thenAnswer((_) => answer());
   }
 
-  Future<void> pumpLogin(WidgetTester tester) async {
+  Future<void> pumpLogin(
+    WidgetTester tester, {
+    String location = AppRoutes.login,
+  }) async {
     tester.view
       ..physicalSize = const Size(800, 1000)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final router = createRouter(initialLocation: AppRoutes.login);
-    addTearDown(router.dispose);
     await tester.pumpWidget(
       CinemaApp(
-        dependencies: AppDependencies(authRepository: repository),
-        router: router,
+        dependencies: AppDependencies(
+          authRepository: repository,
+          adminAccessRepository: FakeAdminAccessRepository(),
+        ),
+        initialLocation: location,
       ),
     );
     await tester.pumpAndSettle();
@@ -173,6 +179,22 @@ void main() {
 
     expect(find.byKey(const Key('home_page')), findsOneWidget);
     verify(() => repository.signIn(email: email, password: password)).called(1);
+  });
+
+  testWidgets('TC15: the register link keeps the return-to URL', (
+    tester,
+  ) async {
+    await pumpLogin(tester, location: '/login?from=%2Fprofile');
+
+    await tester.tap(find.byKey(const Key('login_to_register')));
+    await tester.pumpAndSettle();
+
+    final page = find.byKey(const Key('register_page'));
+    expect(page, findsOneWidget);
+    expect(
+      GoRouter.of(tester.element(page)).state.uri.toString(),
+      '/register?from=%2Fprofile',
+    );
   });
 
   for (final failure in const <AuthFailure>[

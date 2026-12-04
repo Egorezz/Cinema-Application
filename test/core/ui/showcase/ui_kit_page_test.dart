@@ -1,5 +1,4 @@
 import 'package:cinema_app/app/app.dart';
-import 'package:cinema_app/app/router.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,11 +16,11 @@ void main() {
         ..physicalSize = size
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final router = createRouter(initialLocation: AppRoutes.uiKit);
-      addTearDown(router.dispose);
-
       await tester.pumpWidget(
-        CinemaApp(dependencies: fakeDependencies(), router: router),
+        CinemaApp(
+          dependencies: fakeDependencies(),
+          initialLocation: AppRoutes.uiKit,
+        ),
       );
       await tester.pump();
 

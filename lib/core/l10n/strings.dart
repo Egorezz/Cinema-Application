@@ -8,4 +8,14 @@ abstract final class AppStrings {
   static const notFoundTitle = 'Страница не найдена';
   static const retry = 'Повторить';
   static const errorTitle = 'Что-то пошло не так';
+  static const comingSoon = 'Раздел скоро появится';
+  static const playerEpisodeTitle = 'Плеер — эпизод';
+  static const playerMovieTitle = 'Плеер — фильм';
+  static const subscriptionsTitle = 'Подписки';
+  static const profileTitle = 'Профиль';
+  static const adminTitle = 'Админка';
+
+  static String episodeDetail(String id) => 'Эпизод $id';
+
+  static String movieDetail(String id) => 'Фильм $id';
 }

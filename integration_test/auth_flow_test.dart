@@ -1,15 +1,14 @@
 import 'package:cinema_app/app/app.dart';
 import 'package:cinema_app/app/di.dart';
-import 'package:cinema_app/app/router.dart';
 import 'package:cinema_app/core/config/env_config.dart';
-import 'package:cinema_app/core/l10n/auth_strings.dart';
-import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/supabase/supabase_init.dart';
+import 'package:cinema_app/features/auth/data/repositories/supabase_admin_access_repository_impl.dart';
 import 'package:cinema_app/features/auth/data/repositories/supabase_auth_repository_impl.dart';
 import 'package:cinema_app/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/cubit/auth_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
@@ -51,21 +50,24 @@ void main() {
     await Supabase.instance.dispose();
   });
 
-  testWidgets('TC18: seed user logs in and out through the UI', (tester) async {
+  testWidgets('TC11: guest opens /watch/1, logs in, returns, logs out', (
+    tester,
+  ) async {
     await initSupabase(config);
-    final repository = SupabaseAuthRepositoryImpl(
-      Supabase.instance.client.auth,
-    );
+    final client = Supabase.instance.client;
+    final repository = SupabaseAuthRepositoryImpl(client.auth);
     await repository.signOut();
-    final router = createRouter(initialLocation: AppRoutes.login);
-    addTearDown(router.dispose);
     await tester.pumpWidget(
       CinemaApp(
-        dependencies: AppDependencies(authRepository: repository),
-        router: router,
+        dependencies: AppDependencies(
+          authRepository: repository,
+          adminAccessRepository: SupabaseAdminAccessRepositoryImpl(client),
+        ),
+        initialLocation: '/watch/1',
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('login_page')), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const Key('login_email')),
@@ -76,11 +78,15 @@ void main() {
       'user12345',
     );
     await tester.tap(find.byKey(const Key('login_submit')));
-    await pumpUntilFound(tester, find.text(AuthStrings.logoutButton));
-    expect(find.byKey(const Key('home_page')), findsOneWidget);
+    final episodePage = find.byKey(const Key('coming_soon_watch_episode'));
+    await pumpUntilFound(tester, episodePage);
+    expect(
+      GoRouter.of(tester.element(episodePage)).state.uri.toString(),
+      '/watch/1',
+    );
 
-    await tester.tap(find.text(AuthStrings.logoutButton));
-    await pumpUntilFound(tester, find.text(AuthStrings.loginButton));
+    await repository.signOut();
+    await pumpUntilFound(tester, find.byKey(const Key('login_page')));
     expect(repository.currentUser, isNull);
 
     await Supabase.instance.dispose();
