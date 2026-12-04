@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cinema_app/core/l10n/auth_strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
+import 'package:cinema_app/core/router/return_path.dart';
 import 'package:cinema_app/core/ui/theme/app_spacing.dart';
 import 'package:cinema_app/core/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
@@ -40,10 +41,23 @@ class _LoginPageState extends State<LoginPage> {
     unawaited(cubit.submit(email: _email.text, password: _password.text));
   }
 
+  String? _returnTo(BuildContext context) =>
+      GoRouterState.of(context).uri.queryParameters[AppRoutes.returnToParam];
+
   void _onStateChanged(BuildContext context, LoginState state) {
     if (state.status != AuthFormStatus.success) return;
     TextInput.finishAutofillContext();
-    context.go(AppRoutes.home);
+    context.go(safeReturnPath(_returnTo(context)) ?? AppRoutes.home);
+  }
+
+  void _toRegister(BuildContext context) {
+    final from = _returnTo(context);
+    context.go(
+      Uri(
+        path: AppRoutes.register,
+        queryParameters: from == null ? null : {AppRoutes.returnToParam: from},
+      ).toString(),
+    );
   }
 
   @override
@@ -118,7 +132,7 @@ class _LoginPageState extends State<LoginPage> {
                         AppButton.text(
                           key: const Key('login_to_register'),
                           label: AuthStrings.toRegister,
-                          onPressed: () => context.go(AppRoutes.register),
+                          onPressed: () => _toRegister(context),
                         ),
                       ],
                     ),

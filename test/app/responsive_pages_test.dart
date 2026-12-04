@@ -1,5 +1,4 @@
 import 'package:cinema_app/app/app.dart';
-import 'package:cinema_app/app/router.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/ui/widgets/app_button.dart';
 import 'package:cinema_app/core/ui/widgets/app_header.dart';
@@ -15,14 +14,11 @@ void main() {
       ..physicalSize = size
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final router = createRouter(initialLocation: location);
-    addTearDown(router.dispose);
-    // A new key per location: CinemaApp must not swap its router in place.
     await tester.pumpWidget(
       CinemaApp(
         key: ValueKey(location),
         dependencies: fakeDependencies(),
-        router: router,
+        initialLocation: location,
       ),
     );
     await tester.pumpAndSettle();

@@ -1,6 +1,5 @@
 import 'package:cinema_app/app/app.dart';
 import 'package:cinema_app/app/di.dart';
-import 'package:cinema_app/app/router.dart';
 import 'package:cinema_app/core/l10n/auth_strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/features/auth/domain/entities/sign_up_outcome.dart';
@@ -9,6 +8,8 @@ import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dar
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+
+import '../../../../helpers/fake_auth_repository.dart';
 
 class _MockAuthRepository extends Mock implements AuthRepository;
 
@@ -44,12 +45,13 @@ void main() {
       ..physicalSize = const Size(800, 1200)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final router = createRouter(initialLocation: AppRoutes.register);
-    addTearDown(router.dispose);
     await tester.pumpWidget(
       CinemaApp(
-        dependencies: AppDependencies(authRepository: repository),
-        router: router,
+        dependencies: AppDependencies(
+          authRepository: repository,
+          adminAccessRepository: FakeAdminAccessRepository(),
+        ),
+        initialLocation: AppRoutes.register,
       ),
     );
     await tester.pumpAndSettle();

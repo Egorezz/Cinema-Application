@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cinema_app/core/l10n/auth_strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
+import 'package:cinema_app/core/router/return_path.dart';
 import 'package:cinema_app/core/ui/theme/app_spacing.dart';
 import 'package:cinema_app/core/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/auth/domain/entities/sign_up_outcome.dart';
@@ -61,8 +62,21 @@ class _RegisterPageState extends State<RegisterPage> {
     if (state.status != AuthFormStatus.success) return;
     TextInput.finishAutofillContext();
     if (state.outcome == SignUpOutcome.signedIn) {
-      context.go(AppRoutes.home);
+      context.go(safeReturnPath(_returnTo(context)) ?? AppRoutes.home);
     }
+  }
+
+  String? _returnTo(BuildContext context) =>
+      GoRouterState.of(context).uri.queryParameters[AppRoutes.returnToParam];
+
+  void _toLogin(BuildContext context) {
+    final from = _returnTo(context);
+    context.go(
+      Uri(
+        path: AppRoutes.login,
+        queryParameters: from == null ? null : {AppRoutes.returnToParam: from},
+      ).toString(),
+    );
   }
 
   @override
@@ -117,7 +131,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       child: AppButton.text(
                         key: const Key('register_existing_login'),
                         label: AuthStrings.toLogin,
-                        onPressed: () => context.go(AppRoutes.login),
+                        onPressed: () => _toLogin(context),
                       ),
                     ),
                   const SizedBox(height: AppSpacing.m),
@@ -170,7 +184,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       AppButton.text(
                         key: const Key('register_to_login'),
                         label: AuthStrings.toLogin,
-                        onPressed: () => context.go(AppRoutes.login),
+                        onPressed: () => _toLogin(context),
                       ),
                     ],
                   ),
