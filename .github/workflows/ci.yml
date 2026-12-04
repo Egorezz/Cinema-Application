@@ -64,7 +64,11 @@ jobs:
       - uses: supabase/setup-cli@v3
         if: steps.detect.outputs.present == 'true'
         with:
-          version: 3.2.0
+          version: 3.4.0
+
+      - name: Keep Supabase ports out of the ephemeral range
+        if: steps.detect.outputs.present == 'true'
+        run: sudo sysctl -w net.ipv4.ip_local_port_range="55000 65000"
 
       - name: Start database (applies migrations + seed)
         if: steps.detect.outputs.present == 'true'
