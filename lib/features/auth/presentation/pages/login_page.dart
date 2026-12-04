@@ -104,7 +104,15 @@ class _LoginPageState extends State<LoginPage> {
                       textInputAction: TextInputAction.done,
                       onSubmitted: () => _submit(context),
                     ),
-                    const SizedBox(height: AppSpacing.l),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: AppButton.text(
+                        key: const Key('login_forgot_password'),
+                        label: AuthStrings.forgotPasswordLink,
+                        onPressed: () => context.go(AppRoutes.forgotPassword),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.m),
                     if (failure != null) ...[
                       Text(
                         failure.message,

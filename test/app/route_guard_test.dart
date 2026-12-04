@@ -98,4 +98,16 @@ void main() {
     expect(await guard('/register', isSignedIn: true), '/');
     expect(await guard('/login?from=https://evil.com', isSignedIn: true), '/');
   });
+
+  test('TC51: password recovery routes', () async {
+    for (final location in const ['/forgot-password', '/reset-password']) {
+      for (final isSignedIn in const [true, false]) {
+        expect(
+          await guard(location, isSignedIn: isSignedIn),
+          isNull,
+          reason: '$location signedIn=$isSignedIn',
+        );
+      }
+    }
+  });
 }

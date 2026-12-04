@@ -4,6 +4,7 @@ import 'package:cinema_app/core/config/env_config.dart';
 import 'package:cinema_app/core/supabase/supabase_init.dart';
 import 'package:cinema_app/features/auth/data/repositories/supabase_admin_access_repository_impl.dart';
 import 'package:cinema_app/features/auth/data/repositories/supabase_auth_repository_impl.dart';
+import 'package:cinema_app/features/auth/domain/failures/auth_failure.dart';
 import 'package:cinema_app/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/cubit/auth_state.dart';
 import 'package:flutter/material.dart';
@@ -16,11 +17,17 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   const config = EnvConfig.fromEnvironment();
+  const resetUrl = 'http://localhost:3000/reset-password';
+
+  SupabaseAuthRepositoryImpl createRepository() => SupabaseAuthRepositoryImpl(
+    Supabase.instance.client.auth,
+    passwordResetRedirectUrl: resetUrl,
+  );
 
   Future<SupabaseAuthRepositoryImpl> reinit() async {
     await Supabase.instance.dispose();
     await initSupabase(config);
-    return SupabaseAuthRepositoryImpl(Supabase.instance.client.auth);
+    return createRepository();
   }
 
   Future<void> pumpUntilFound(WidgetTester tester, Finder finder) async {
@@ -32,7 +39,7 @@ void main() {
 
   testWidgets('TC24: session survives SDK re-init (page reload)', (_) async {
     await initSupabase(config);
-    var repository = SupabaseAuthRepositoryImpl(Supabase.instance.client.auth);
+    var repository = createRepository();
     await repository.signOut();
 
     await repository.signIn(email: 'user@cinema.local', password: 'user12345');
@@ -55,7 +62,7 @@ void main() {
   ) async {
     await initSupabase(config);
     final client = Supabase.instance.client;
-    final repository = SupabaseAuthRepositoryImpl(client.auth);
+    final repository = createRepository();
     await repository.signOut();
     await tester.pumpWidget(
       CinemaApp(
@@ -90,5 +97,38 @@ void main() {
     expect(repository.currentUser, isNull);
 
     await Supabase.instance.dispose();
+  });
+
+  testWidgets('TC53: changed password replaces the old one and signs out', (
+    _,
+  ) async {
+    const email = 'user@cinema.local';
+    const oldPassword = 'user12345';
+    const newPassword = 'user54321';
+    await initSupabase(config);
+    final repository = createRepository();
+    await repository.signOut();
+    try {
+      await repository.signIn(email: email, password: oldPassword);
+      await repository.updatePassword(password: newPassword);
+      expect(repository.currentUser, isNull);
+
+      await expectLater(
+        repository.signIn(email: email, password: oldPassword),
+        throwsA(isA<InvalidCredentialsFailure>()),
+      );
+      final user = await repository.signIn(email: email, password: newPassword);
+      expect(user.email, email);
+    } finally {
+      await repository.signOut();
+      try {
+        await repository.signIn(email: email, password: newPassword);
+        await repository.updatePassword(password: oldPassword);
+      } on AuthFailure {
+        await repository.signIn(email: email, password: oldPassword);
+        await repository.signOut();
+      }
+      await Supabase.instance.dispose();
+    }
   });
 }

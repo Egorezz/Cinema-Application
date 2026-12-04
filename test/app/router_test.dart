@@ -116,6 +116,19 @@ void main() {
     expect(find.byKey(const Key('login_page')), findsOneWidget);
   });
 
+  testWidgets('TC52: a recovery request opens the reset-password form', (
+    tester,
+  ) async {
+    final repository = FakeAuthRepository(user: user);
+    await pumpAt(tester, AppRoutes.home, repository: repository);
+
+    repository.emitRecovery();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('reset_password_page')), findsOneWidget);
+    expect(find.byKey(const Key('reset_password_new')), findsOneWidget);
+  });
+
   for (final (path, pageKey, detail) in const [
     ('/watch/1', 'coming_soon_watch_episode', 'Эпизод 1'),
     ('/watch/movie/5', 'coming_soon_watch_movie', 'Фильм 5'),

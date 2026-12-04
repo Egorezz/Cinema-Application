@@ -20,6 +20,8 @@ AuthFailure mapAuthError(Object error) {
       return const UserAlreadyExistsFailure();
     case 'weak_password':
       return const WeakPasswordFailure();
+    case 'same_password':
+      return const SamePasswordFailure();
     case 'over_request_rate_limit' || 'over_email_send_rate_limit':
       return const RateLimitedFailure();
   }

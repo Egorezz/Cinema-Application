@@ -1,0 +1,200 @@
+import 'dart:async';
+
+import 'package:cinema_app/app/app.dart';
+import 'package:cinema_app/app/di.dart';
+import 'package:cinema_app/core/l10n/auth_strings.dart';
+import 'package:cinema_app/core/router/app_routes.dart';
+import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
+import 'package:cinema_app/features/auth/domain/failures/auth_failure.dart';
+import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
+import 'package:cinema_app/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../../../helpers/fake_auth_repository.dart';
+
+class _MockAuthRepository extends Mock implements AuthRepository;
+
+void main() {
+  const user = AuthUser(id: 'u1', email: 'user@cinema.local');
+  const newField = Key('reset_password_new');
+  const confirmField = Key('reset_password_confirm');
+  const submit = Key('reset_password_submit');
+  const formError = Key('auth_form_error');
+
+  late _MockAuthRepository repository;
+  late StreamController<void> recoveries;
+  late StreamController<AuthUser?> changes;
+
+  setUp(() {
+    repository = _MockAuthRepository();
+    recoveries = StreamController<void>.broadcast();
+    changes = StreamController<AuthUser?>.broadcast();
+    when(() => repository.currentUser).thenReturn(user);
+    when(() => repository.authStateChanges()).thenAnswer((_) => changes.stream);
+    when(() => repository.passwordRecoveryRequests())
+        .thenAnswer((_) => recoveries.stream);
+  });
+
+  tearDown(() async {
+    await recoveries.close();
+    await changes.close();
+  });
+
+  void stubUpdate(Future<void> Function() answer) {
+    when(() => repository.updatePassword(password: any(named: 'password')))
+        .thenAnswer((_) => answer());
+  }
+
+  Future<void> pumpPage(WidgetTester tester, {bool recovering = true}) async {
+    tester.view
+      ..physicalSize = const Size(800, 1000)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      CinemaApp(
+        dependencies: AppDependencies(
+          authRepository: repository,
+          adminAccessRepository: FakeAdminAccessRepository(),
+        ),
+        initialLocation: AppRoutes.resetPassword,
+      ),
+    );
+    await tester.pumpAndSettle();
+    if (!recovering) return;
+    recoveries.add(null);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> fillAndSubmit(
+    WidgetTester tester, {
+    String password = 'newpass1',
+    String? confirm,
+  }) async {
+    await tester.enterText(find.byKey(newField), password);
+    await tester.enterText(find.byKey(confirmField), confirm ?? password);
+    await tester.tap(find.byKey(submit));
+    await tester.pumpAndSettle();
+  }
+
+  Finder inField(Key field, String text) =>
+      find.descendant(of: find.byKey(field), matching: find.text(text));
+
+  group('TC49: reset password page', () {
+    testWidgets('signed in without a recovery event shows the invalid-link '
+        'view that leads to forgot-password', (tester) async {
+      await pumpPage(tester, recovering: false);
+
+      expect(find.byKey(const Key('reset_password_invalid')), findsOneWidget);
+      expect(find.byKey(newField), findsNothing);
+
+      await tester.tap(find.text(AuthStrings.requestNewLink));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('forgot_password_page')), findsOneWidget);
+    });
+
+    testWidgets('mismatched confirmation never updates the password', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+
+      await fillAndSubmit(tester, confirm: 'other123');
+
+      expect(inField(confirmField, AuthStrings.passwordsDoNotMatch), findsOne);
+      verifyNever(
+        () => repository.updatePassword(password: any(named: 'password')),
+      );
+    });
+
+    testWidgets('same password is shown under the new-password field', (
+      tester,
+    ) async {
+      stubUpdate(() async => throw const SamePasswordFailure());
+      await pumpPage(tester);
+
+      await fillAndSubmit(tester);
+
+      expect(inField(newField, AuthStrings.samePassword), findsOne);
+      expect(find.byKey(formError), findsNothing);
+    });
+
+    testWidgets('network failure is shown above the button', (tester) async {
+      stubUpdate(() async => throw const AuthNetworkFailure());
+      await pumpPage(tester);
+
+      await fillAndSubmit(tester);
+
+      expect(
+        tester.widget<Text>(find.byKey(formError)).data,
+        AuthStrings.network,
+      );
+    });
+
+    testWidgets('matching passwords save, sign out and lead to login', (
+      tester,
+    ) async {
+      stubUpdate(() async {
+        when(() => repository.currentUser).thenReturn(null);
+        changes.add(null);
+      });
+      await pumpPage(tester);
+
+      await fillAndSubmit(tester);
+
+      verify(() => repository.updatePassword(password: 'newpass1')).called(1);
+      final done = find.byKey(const Key('reset_password_done'));
+      expect(done, findsOneWidget);
+      expect(find.text(AuthStrings.passwordChangedSignIn), findsOneWidget);
+      final authState = tester.element(done).read<AuthCubit>().state;
+      expect(authState.user, isNull);
+      expect(authState.recoveringPassword, isFalse);
+
+      await tester.tap(find.byKey(const Key('reset_password_to_login')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('login_page')), findsOneWidget);
+    });
+  });
+
+  testWidgets('TC60: sign-out while saving keeps the form instead of the '
+      'invalid-link view', (tester) async {
+    final pending = Completer<void>();
+    stubUpdate(() {
+      when(() => repository.currentUser).thenReturn(null);
+      changes.add(null);
+      return pending.future;
+    });
+    await pumpPage(tester);
+
+    await tester.enterText(find.byKey(newField), 'newpass1');
+    await tester.enterText(find.byKey(confirmField), 'newpass1');
+    await tester.tap(find.byKey(submit));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byKey(const Key('reset_password_invalid')), findsNothing);
+    expect(find.byKey(newField), findsOneWidget);
+
+    pending.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('reset_password_done')), findsOneWidget);
+  });
+
+  testWidgets('TC61: a new submit attempt clears the previous server error', (
+    tester,
+  ) async {
+    stubUpdate(() async => throw const SamePasswordFailure());
+    await pumpPage(tester);
+    await fillAndSubmit(tester);
+    expect(inField(newField, AuthStrings.samePassword), findsOne);
+
+    await fillAndSubmit(tester, password: 'another1', confirm: 'mismatch');
+
+    expect(inField(newField, AuthStrings.samePassword), findsNothing);
+    expect(inField(confirmField, AuthStrings.passwordsDoNotMatch), findsOne);
+  });
+}

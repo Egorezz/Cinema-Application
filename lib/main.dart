@@ -13,6 +13,7 @@ Future<void> main() async {
   Bloc.observer = const AppBlocObserver();
   const config = EnvConfig.fromEnvironment();
   debugWarnMissingEnv(config);
+  final launchUri = Uri.base;
   await initSupabase(config);
-  runApp(CinemaApp(dependencies: createDependencies()));
+  runApp(CinemaApp(dependencies: createDependencies(launchUri: launchUri)));
 }

@@ -29,6 +29,8 @@ void main() {
     when(() => repository.currentUser).thenReturn(null);
     when(() => repository.authStateChanges())
         .thenAnswer((_) => const Stream.empty());
+    when(() => repository.passwordRecoveryRequests())
+        .thenAnswer((_) => const Stream.empty());
   });
 
   void stubSignUp(Future<SignUpOutcome> Function() answer) {
@@ -127,6 +129,21 @@ void main() {
     await tester.tap(find.byKey(const Key('register_existing_login')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('login_page')), findsOneWidget);
+  });
+
+  testWidgets('TC55: already registered offers a forgot-password link', (
+    tester,
+  ) async {
+    stubSignUp(() async => throw const UserAlreadyExistsFailure());
+    await pumpRegister(tester);
+    await fillAndSubmit(tester);
+
+    await tester.tap(
+      find.byKey(const Key('register_existing_forgot_password')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('forgot_password_page')), findsOneWidget);
   });
 
   testWidgets('TC29: a resubmit that fails validation clears the stale '

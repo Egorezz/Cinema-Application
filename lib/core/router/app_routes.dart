@@ -4,6 +4,8 @@ abstract final class AppRoutes {
   static const about = '/about';
   static const login = '/login';
   static const register = '/register';
+  static const forgotPassword = '/forgot-password';
+  static const resetPassword = '/reset-password';
   static const watchEpisode = '/watch/:episodeId';
   static const watchMovie = '/watch/movie/:titleId';
   static const subscriptions = '/subscriptions';

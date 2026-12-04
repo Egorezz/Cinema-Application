@@ -92,7 +92,10 @@ class _RegisterPageState extends State<RegisterPage> {
             return AuthFormLayout(
               key: const Key('register_page'),
               title: AuthStrings.registerTitle,
-              child: CheckEmailView(email: email),
+              child: CheckEmailView(
+                key: const Key('register_check_email'),
+                body: AuthStrings.checkEmailBody(email),
+              ),
             );
           }
           final submitting = state.status == AuthFormStatus.submitting;
@@ -126,13 +129,19 @@ class _RegisterPageState extends State<RegisterPage> {
                     ),
                   ),
                   if (alreadyExists)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: AppButton.text(
-                        key: const Key('register_existing_login'),
-                        label: AuthStrings.toLogin,
-                        onPressed: () => _toLogin(context),
-                      ),
+                    Wrap(
+                      children: [
+                        AppButton.text(
+                          key: const Key('register_existing_login'),
+                          label: AuthStrings.toLogin,
+                          onPressed: () => _toLogin(context),
+                        ),
+                        AppButton.text(
+                          key: const Key('register_existing_forgot_password'),
+                          label: AuthStrings.forgotPasswordLink,
+                          onPressed: () => context.go(AppRoutes.forgotPassword),
+                        ),
+                      ],
                     ),
                   const SizedBox(height: AppSpacing.m),
                   PasswordField(

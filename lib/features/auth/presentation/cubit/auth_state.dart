@@ -4,16 +4,23 @@ import 'package:equatable/equatable.dart';
 enum AuthStatus { authenticated, unauthenticated }
 
 class AuthState extends Equatable {
-  const AuthState._(this.status, this.user);
+  const AuthState._(this.status, this.user, {this.recoveringPassword = false});
 
-  const AuthState.authenticated(AuthUser user)
-    : this._(AuthStatus.authenticated, user);
+  const AuthState.authenticated(
+    AuthUser user, {
+    bool recoveringPassword = false,
+  }) : this._(
+         AuthStatus.authenticated,
+         user,
+         recoveringPassword: recoveringPassword,
+       );
 
   const AuthState.unauthenticated() : this._(AuthStatus.unauthenticated, null);
 
   final AuthStatus status;
   final AuthUser? user;
+  final bool recoveringPassword;
 
   @override
-  List<Object?> get props => [status, user];
+  List<Object?> get props => [status, user, recoveringPassword];
 }

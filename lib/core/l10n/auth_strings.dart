@@ -31,8 +31,26 @@ abstract final class AuthStrings {
   static const hidePassword = 'Скрыть пароль';
   static const checkEmailTitle = 'Проверьте почту';
   static const sameBrowserHint = 'Откройте ссылку из письма в этом же браузере';
+  static const samePassword = 'Новый пароль должен отличаться от старого';
+  static const forgotPasswordLink = 'Забыли пароль?';
+  static const forgotPasswordTitle = 'Восстановление пароля';
+  static const forgotPasswordHint =
+      'Введите email — мы пришлём ссылку для смены пароля';
+  static const sendResetLinkButton = 'Отправить ссылку';
+  static const rememberedPassword = 'Вспомнили пароль?';
+  static const resetPasswordTitle = 'Новый пароль';
+  static const newPasswordLabel = 'Новый пароль';
+  static const savePasswordButton = 'Сохранить пароль';
+  static const resetLinkInvalid = 'Ссылка недействительна или устарела';
+  static const requestNewLink = 'Запросить новую ссылку';
+  static const passwordChangedSignIn =
+      'Пароль изменён. Войдите с новым паролем';
 
   static String checkEmailBody(String email) =>
       'Мы отправили письмо со ссылкой на $email. '
       'Перейдите по ней, чтобы подтвердить аккаунт';
+
+  static String resetEmailSentBody(String email) =>
+      'Если аккаунт с адресом $email существует, '
+      'мы отправили на него ссылку для смены пароля';
 }

@@ -22,12 +22,23 @@ sb.Session _session(sb.User user) =>
     sb.Session(accessToken: 'token', tokenType: 'bearer', user: user);
 
 void main() {
+  const resetUrl = 'http://localhost:3000/reset-password';
+
   late _MockGoTrueClient auth;
   late SupabaseAuthRepositoryImpl repository;
 
+  setUpAll(() {
+    registerFallbackValue(sb.UserAttributes());
+    registerFallbackValue(sb.SignOutScope.local);
+  });
+
   setUp(() {
     auth = _MockGoTrueClient();
-    repository = SupabaseAuthRepositoryImpl(auth);
+    repository = SupabaseAuthRepositoryImpl(
+      auth,
+      passwordResetRedirectUrl: resetUrl,
+      openedFromRecoveryLink: true,
+    );
   });
 
   void stubSignIn(Object error) => when(
@@ -188,5 +199,137 @@ void main() {
     ).thenAnswer((_) async => sb.AuthResponse(user: hidden));
 
     await expectLater(signUp, throwsA(isA<UserAlreadyExistsFailure>()));
+  });
+
+  test('TC42: sendPasswordReset sends the trimmed email with the redirect '
+      'URL and maps the rate limit', () async {
+    when(
+      () => auth.resetPasswordForEmail(
+        any(),
+        redirectTo: any(named: 'redirectTo'),
+      ),
+    ).thenAnswer((_) async {});
+
+    await repository.sendPasswordReset(email: ' a@b.c ');
+
+    verify(() => auth.resetPasswordForEmail('a@b.c', redirectTo: resetUrl))
+        .called(1);
+
+    when(
+      () => auth.resetPasswordForEmail(
+        any(),
+        redirectTo: any(named: 'redirectTo'),
+      ),
+    ).thenThrow(
+      const sb.AuthApiException(
+        'Rate limit',
+        statusCode: '429',
+        code: 'over_email_send_rate_limit',
+      ),
+    );
+    await expectLater(
+      repository.sendPasswordReset(email: 'a@b.c'),
+      throwsA(isA<RateLimitedFailure>()),
+    );
+  });
+
+  test('TC43: updatePassword sends the new password and maps '
+      'same_password', () async {
+    when(
+      () => auth.updateUser(any()),
+    ).thenAnswer((_) async => sb.UserResponse.fromJson(_user('u1').toJson()));
+
+    await repository.updatePassword(password: 'newpass1');
+
+    final attributes =
+        verify(() => auth.updateUser(captureAny())).captured.single
+            as sb.UserAttributes;
+    expect(attributes.password, 'newpass1');
+
+    when(() => auth.updateUser(any())).thenThrow(
+      const sb.AuthApiException(
+        'New password should be different from the old password.',
+        statusCode: '422',
+        code: 'same_password',
+      ),
+    );
+    await expectLater(
+      repository.updatePassword(password: 'newpass1'),
+      throwsA(isA<SamePasswordFailure>()),
+    );
+  });
+
+  test('TC44: passwordRecoveryRequests emits only recovery events', () {
+    final u1 = _user('u1');
+    when(() => auth.onAuthStateChange).thenAnswer(
+      (_) => Stream.fromIterable([
+        sb.AuthState(sb.AuthChangeEvent.signedIn, _session(u1)),
+        sb.AuthState(sb.AuthChangeEvent.passwordRecovery, _session(u1)),
+        sb.AuthState(sb.AuthChangeEvent.userUpdated, _session(u1)),
+      ]),
+    );
+
+    expect(
+      repository.passwordRecoveryRequests(),
+      emitsInOrder([null, emitsDone]),
+    );
+  });
+
+  test('TC56: passwordRecoveryRequests listens only in the tab opened from '
+      'the recovery link', () async {
+    final u1 = _user('u1');
+    when(() => auth.onAuthStateChange).thenAnswer(
+      (_) => Stream.fromIterable([
+        sb.AuthState(sb.AuthChangeEvent.passwordRecovery, _session(u1)),
+      ]),
+    );
+    final otherTab = SupabaseAuthRepositoryImpl(
+      auth,
+      passwordResetRedirectUrl: resetUrl,
+    );
+
+    expect(await otherTab.passwordRecoveryRequests().toList(), isEmpty);
+    expect(await repository.passwordRecoveryRequests().toList(), hasLength(1));
+  });
+
+  group('TC57: updatePassword signs out everywhere', () {
+    void stubUpdateUser() => when(
+      () => auth.updateUser(any()),
+    ).thenAnswer((_) async => sb.UserResponse.fromJson(_user('u1').toJson()));
+
+    test('TC57: updateUser then global signOut', () async {
+      stubUpdateUser();
+      when(() => auth.signOut(scope: any(named: 'scope')))
+          .thenAnswer((_) async {});
+
+      await repository.updatePassword(password: 'newpass1');
+
+      verifyInOrder([
+        () => auth.updateUser(any()),
+        () => auth.signOut(scope: sb.SignOutScope.global),
+      ]);
+    });
+
+    test('TC57: completes when signOut fails', () async {
+      stubUpdateUser();
+      when(() => auth.signOut(scope: any(named: 'scope')))
+          .thenThrow(sb.AuthRetryableFetchException());
+
+      await expectLater(
+        repository.updatePassword(password: 'newpass1'),
+        completes,
+      );
+    });
+
+    test('TC57: no signOut when updateUser fails', () async {
+      when(() => auth.updateUser(any()))
+          .thenThrow(sb.AuthRetryableFetchException());
+
+      await expectLater(
+        repository.updatePassword(password: 'newpass1'),
+        throwsA(isA<AuthNetworkFailure>()),
+      );
+      verifyNever(() => auth.signOut(scope: any(named: 'scope')));
+    });
   });
 }

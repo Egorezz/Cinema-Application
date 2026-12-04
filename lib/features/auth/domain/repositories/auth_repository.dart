@@ -14,4 +14,10 @@ abstract interface class AuthRepository {
   Future<AuthUser> signIn({required String email, required String password});
 
   Future<void> signOut();
+
+  Stream<void> passwordRecoveryRequests();
+
+  Future<void> sendPasswordReset({required String email});
+
+  Future<void> updatePassword({required String password});
 }

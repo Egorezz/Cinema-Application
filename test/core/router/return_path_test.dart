@@ -17,4 +17,9 @@ void main() {
       expect(safeReturnPath(from), isNull, reason: '$from');
     }
   });
+
+  test('TC51: password recovery paths are never a return target', () {
+    expect(safeReturnPath('/forgot-password'), isNull);
+    expect(safeReturnPath('/reset-password'), isNull);
+  });
 }
