@@ -277,7 +277,9 @@ select is(
         ('public.register_push_subscription(text,text,text,text)'::regprocedure::oid, 'authenticated'),
         ('public.set_title_genres(bigint,integer[])'::regprocedure::oid, 'authenticated'),
         ('public.get_video_sources(bigint,bigint)'::regprocedure::oid, 'authenticated'),
-        ('public.admin_get_video_sources(bigint)'::regprocedure::oid, 'authenticated')
+        ('public.admin_get_video_sources(bigint)'::regprocedure::oid, 'authenticated'),
+        ('public.get_new_episodes(integer)'::regprocedure::oid, 'anon'),
+        ('public.get_new_episodes(integer)'::regprocedure::oid, 'authenticated')
       )),
   null,
   'TC9: security definer functions in public are not executable by anon/authenticated unless allow-listed'
