@@ -66,13 +66,16 @@ jobs:
         with:
           version: 3.4.0
 
-      - name: Keep Supabase ports out of the ephemeral range
-        if: steps.detect.outputs.present == 'true'
-        run: sudo sysctl -w net.ipv4.ip_local_port_range="55000 65000"
-
       - name: Start database (applies migrations + seed)
         if: steps.detect.outputs.present == 'true'
-        run: supabase db start
+        run: |
+          for attempt in 1 2 3; do
+            if supabase db start; then exit 0; fi
+            echo "::warning::supabase db start failed (attempt $attempt of 3), retrying"
+            supabase stop --no-backup || true
+            sleep 10
+          done
+          exit 1
 
       - name: pgTAP tests
         if: steps.detect.outputs.present == 'true' && hashFiles('supabase/tests/**') != ''
