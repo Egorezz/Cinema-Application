@@ -17,14 +17,44 @@ void main() {
 
   late _MockAuthRepository repository;
   late StreamController<AuthUser?> changes;
+  late StreamController<void> recoveries;
 
   setUp(() {
     repository = _MockAuthRepository();
     changes = StreamController<AuthUser?>();
+    recoveries = StreamController<void>();
     when(() => repository.authStateChanges()).thenAnswer((_) => changes.stream);
+    when(() => repository.passwordRecoveryRequests())
+        .thenAnswer((_) => recoveries.stream);
   });
 
-  tearDown(() => changes.close());
+  tearDown(() async {
+    await changes.close();
+    await recoveries.close();
+  });
+
+  blocTest<AuthCubit, AuthState>(
+    'TC45: a recovery request flags the signed-in user until finished or '
+    'signed out',
+    setUp: () => when(() => repository.currentUser).thenReturn(u1),
+    build: () => AuthCubit(repository),
+    act: (cubit) async {
+      recoveries.add(null);
+      await pumpEventQueue();
+      changes.add(u1);
+      await pumpEventQueue();
+      cubit.finishPasswordRecovery();
+      recoveries.add(null);
+      await pumpEventQueue();
+      changes.add(null);
+    },
+    expect: () => const [
+      AuthState.authenticated(u1, recoveringPassword: true),
+      AuthState.authenticated(u1),
+      AuthState.authenticated(u1, recoveringPassword: true),
+      AuthState.unauthenticated(),
+    ],
+  );
 
   test('TC6: starts authenticated from the restored session', () async {
     when(() => repository.currentUser).thenReturn(u1);

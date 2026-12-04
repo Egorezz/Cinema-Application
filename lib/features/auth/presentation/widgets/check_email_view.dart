@@ -6,15 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 class CheckEmailView extends StatelessWidget {
-  const CheckEmailView({required this._email, super.key});
+  const CheckEmailView({required this._body, super.key});
 
-  final String _email;
+  final String _body;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     return Column(
-      key: const Key('register_check_email'),
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -24,11 +23,7 @@ class CheckEmailView extends StatelessWidget {
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: AppSpacing.m),
-        Text(
-          AuthStrings.checkEmailBody(_email),
-          style: textTheme.bodyLarge,
-          textAlign: TextAlign.center,
-        ),
+        Text(_body, style: textTheme.bodyLarge, textAlign: TextAlign.center),
         const SizedBox(height: AppSpacing.s),
         Text(
           AuthStrings.sameBrowserHint,

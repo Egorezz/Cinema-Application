@@ -8,6 +8,7 @@ import 'package:cinema_app/core/router/stream_listenable.dart';
 import 'package:cinema_app/core/ui/theme/app_theme.dart';
 import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:cinema_app/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:cinema_app/features/auth/presentation/cubit/auth_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -30,6 +31,8 @@ class _CinemaAppState extends State<CinemaApp> {
   late final AuthCubit _authCubit;
   late final StreamListenable _authListenable;
   late final GoRouter _router;
+  late final StreamSubscription<AuthState> _recoverySubscription;
+  bool _recoveringPassword = false;
 
   @override
   void initState() {
@@ -43,10 +46,22 @@ class _CinemaAppState extends State<CinemaApp> {
       adminAccess: dependencies.adminAccessRepository,
       initialLocation: widget._initialLocation,
     );
+    _recoveringPassword = _authCubit.state.recoveringPassword;
+    _recoverySubscription = _authCubit.stream.listen(_onAuthState);
+  }
+
+  void _onAuthState(AuthState state) {
+    final started = state.recoveringPassword && !_recoveringPassword;
+    _recoveringPassword = state.recoveringPassword;
+    if (!started) return;
+    final path = _router.routerDelegate.currentConfiguration.uri.path;
+    if (path == AppRoutes.resetPassword) return;
+    _router.go(AppRoutes.resetPassword);
   }
 
   @override
   void dispose() {
+    unawaited(_recoverySubscription.cancel());
     _router.dispose();
     _authListenable.dispose();
     unawaited(_authCubit.close());

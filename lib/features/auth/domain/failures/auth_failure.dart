@@ -21,6 +21,10 @@ final class WeakPasswordFailure extends AuthFailure {
   const WeakPasswordFailure() : super(AuthStrings.weakPassword);
 }
 
+final class SamePasswordFailure extends AuthFailure {
+  const SamePasswordFailure() : super(AuthStrings.samePassword);
+}
+
 final class RateLimitedFailure extends AuthFailure {
   const RateLimitedFailure() : super(AuthStrings.rateLimited);
 }

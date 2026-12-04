@@ -32,6 +32,8 @@ void main() {
     when(() => repository.currentUser).thenReturn(null);
     when(() => repository.authStateChanges())
         .thenAnswer((_) => const Stream.empty());
+    when(() => repository.passwordRecoveryRequests())
+        .thenAnswer((_) => const Stream.empty());
   });
 
   void stubSignIn(Future<AuthUser> Function() answer) {
@@ -194,6 +196,32 @@ void main() {
     expect(
       GoRouter.of(tester.element(page)).state.uri.toString(),
       '/register?from=%2Fprofile',
+    );
+  });
+
+  testWidgets('TC50: the forgot-password link opens the recovery page', (
+    tester,
+  ) async {
+    await pumpLogin(tester);
+
+    await tester.tap(find.byKey(const Key('login_forgot_password')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('forgot_password_page')), findsOneWidget);
+  });
+
+  testWidgets('TC64: the forgot-password link keeps the return path', (
+    tester,
+  ) async {
+    await pumpLogin(tester, location: '/login?from=%2Fwatch%2F1');
+
+    await tester.tap(find.byKey(const Key('login_forgot_password')));
+    await tester.pumpAndSettle();
+
+    final page = find.byKey(const Key('forgot_password_page'));
+    expect(
+      GoRouter.of(tester.element(page)).state.uri.queryParameters['from'],
+      '/watch/1',
     );
   });
 

@@ -25,6 +25,8 @@ void main() {
     when(() => repository.currentUser).thenReturn(null);
     when(() => repository.authStateChanges()).thenAnswer((_) => changes.stream);
     when(() => repository.signOut()).thenAnswer((_) async {});
+    when(() => repository.passwordRecoveryRequests())
+        .thenAnswer((_) => const Stream.empty());
   });
 
   tearDown(() => changes.close());

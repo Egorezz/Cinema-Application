@@ -10,7 +10,11 @@ class FakeAuthRepository implements AuthRepository {
   FakeAuthRepository({AuthUser? user}) : _currentUser = user;
 
   final _changes = StreamController<AuthUser?>.broadcast();
+  final _recoveries = StreamController<void>.broadcast();
   AuthUser? _currentUser;
+  String? lastResetEmail;
+  String? lastResetReturnTo;
+  String? lastNewPassword;
 
   @override
   AuthUser? get currentUser => _currentUser;
@@ -41,6 +45,26 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async => emit(null);
+
+  void emitRecovery() => _recoveries.add(null);
+
+  @override
+  Stream<void> passwordRecoveryRequests() => _recoveries.stream;
+
+  @override
+  Future<void> sendPasswordReset({
+    required String email,
+    String? returnTo,
+  }) async {
+    lastResetEmail = email;
+    lastResetReturnTo = returnTo;
+  }
+
+  @override
+  Future<void> updatePassword({required String password}) async {
+    lastNewPassword = password;
+    emit(null);
+  }
 }
 
 class FakeAdminAccessRepository implements AdminAccessRepository {

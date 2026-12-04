@@ -1,3 +1,4 @@
+import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/features/auth/data/repositories/supabase_admin_access_repository_impl.dart';
 import 'package:cinema_app/features/auth/data/repositories/supabase_auth_repository_impl.dart';
 import 'package:cinema_app/features/auth/domain/repositories/admin_access_repository.dart';
@@ -14,10 +15,20 @@ class AppDependencies {
   final AdminAccessRepository adminAccessRepository;
 }
 
-AppDependencies createDependencies() {
+bool isRecoveryLanding(Uri uri) =>
+    uri.path == AppRoutes.resetPassword &&
+    uri.queryParameters.containsKey('code');
+
+AppDependencies createDependencies({required Uri launchUri}) {
   final client = Supabase.instance.client;
   return AppDependencies(
-    authRepository: SupabaseAuthRepositoryImpl(client.auth),
+    authRepository: SupabaseAuthRepositoryImpl(
+      client.auth,
+      passwordResetRedirectUrl: Uri.base
+          .resolve(AppRoutes.resetPassword)
+          .toString(),
+      openedFromRecoveryLink: isRecoveryLanding(launchUri),
+    ),
     adminAccessRepository: SupabaseAdminAccessRepositoryImpl(client),
   );
 }

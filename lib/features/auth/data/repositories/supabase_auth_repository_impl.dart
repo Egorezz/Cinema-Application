@@ -1,3 +1,6 @@
+import 'dart:developer';
+
+import 'package:cinema_app/core/router/return_path.dart';
 import 'package:cinema_app/features/auth/data/mappers/auth_failure_mapper.dart';
 import 'package:cinema_app/features/auth/data/mappers/auth_user_mapper.dart';
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
@@ -7,9 +10,15 @@ import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dar
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 class SupabaseAuthRepositoryImpl implements AuthRepository {
-  SupabaseAuthRepositoryImpl(this._auth);
+  SupabaseAuthRepositoryImpl(
+    this._auth, {
+    required this._passwordResetRedirectUrl,
+    this._openedFromRecoveryLink = false,
+  });
 
   final sb.GoTrueClient _auth;
+  final String _passwordResetRedirectUrl;
+  final bool _openedFromRecoveryLink;
 
   @override
   AuthUser? get currentUser => _auth.currentUser?.toEntity();
@@ -61,6 +70,54 @@ class SupabaseAuthRepositoryImpl implements AuthRepository {
     } on Object catch (e) {
       if (_auth.currentSession == null) return;
       throw mapAuthError(e);
+    }
+  }
+
+  @override
+  Stream<void> passwordRecoveryRequests() {
+    if (!_openedFromRecoveryLink) return const Stream.empty();
+    return _auth.onAuthStateChange
+        .where((state) => state.event == sb.AuthChangeEvent.passwordRecovery)
+        .map((_) {});
+  }
+
+  @override
+  Future<void> sendPasswordReset({
+    required String email,
+    String? returnTo,
+  }) async {
+    try {
+      await _auth.resetPasswordForEmail(
+        email.trim(),
+        redirectTo: _resetRedirect(returnTo),
+      );
+    } on Object catch (e) {
+      throw mapAuthError(e);
+    }
+  }
+
+  String _resetRedirect(String? returnTo) {
+    final redirect = Uri.parse(_passwordResetRedirectUrl);
+    final target = withReturnTo(redirect.path, returnTo);
+    return redirect.resolve(target).toString();
+  }
+
+  @override
+  Future<void> updatePassword({required String password}) async {
+    try {
+      await _auth.updateUser(sb.UserAttributes(password: password));
+    } on Object catch (e) {
+      throw mapAuthError(e);
+    }
+    try {
+      await _auth.signOut(scope: sb.SignOutScope.global);
+    } on Object catch (error, stackTrace) {
+      log(
+        'global sign out after password change failed',
+        name: 'auth',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
   }
 }
