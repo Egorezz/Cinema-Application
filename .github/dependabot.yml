@@ -8,6 +8,10 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "build(deps)"
+    ignore:
+      - dependency-name: "test"
+      - dependency-name: "test_api"
+      - dependency-name: "test_core"
     groups:
       minor-and-patch:
         update-types: [minor, patch]
