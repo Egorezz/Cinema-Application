@@ -13,7 +13,7 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   usePathUrlStrategy();
-  if (kReleaseMode) ErrorWidget.builder = AppErrorWidget.builder;
+  if (!kDebugMode) ErrorWidget.builder = AppErrorWidget.builder;
   Bloc.observer = const AppBlocObserver();
   const config = EnvConfig.fromEnvironment();
   debugWarnMissingEnv(config);
@@ -30,7 +30,7 @@ Future<void> main() async {
         library: 'startup',
       ),
     );
-    runApp(const StartupErrorApp());
+    runApp(StartupErrorApp(details: kDebugMode ? '$error' : null));
     return;
   }
   runApp(CinemaApp(dependencies: dependencies));

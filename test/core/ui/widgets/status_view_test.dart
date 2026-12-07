@@ -2,6 +2,7 @@ import 'package:cinema_app/core/l10n/strings.dart';
 import 'package:cinema_app/core/ui/widgets/empty_view.dart';
 import 'package:cinema_app/core/ui/widgets/error_view.dart';
 import 'package:cinema_app/core/ui/widgets/offline_view.dart';
+import 'package:cinema_app/core/ui/widgets/status_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -54,5 +55,18 @@ void main() {
         );
       }
     }
+  });
+
+  test('TC13: action label and callback must be given together', () {
+    expect(
+      () => StatusView(
+        icon: Icons.info,
+        iconColor: Colors.black,
+        title: 'Пусто',
+        actionLabel: 'Сбросить',
+      ),
+      throwsAssertionError,
+    );
+    expect(() => EmptyView(onAction: () {}), throwsAssertionError);
   });
 }

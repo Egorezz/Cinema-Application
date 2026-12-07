@@ -13,7 +13,10 @@ class StatusView extends StatelessWidget {
     this._message,
     this._actionLabel,
     this._onAction,
-  });
+  }) : assert(
+         (_actionLabel == null) == (_onAction == null),
+         'actionLabel and onAction must be given together',
+       );
 
   static const double _iconSize = 48;
 

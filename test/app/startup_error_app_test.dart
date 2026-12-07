@@ -10,4 +10,15 @@ void main() {
     expect(find.text(AppStrings.startupErrorMessage), findsOneWidget);
     expect(find.text(AppStrings.retry), findsNothing);
   });
+
+  testWidgets('TC12: shows the error details instead of the generic text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const StartupErrorApp(details: 'Supabase is not configured'),
+    );
+
+    expect(find.text('Supabase is not configured'), findsOneWidget);
+    expect(find.text(AppStrings.startupErrorMessage), findsNothing);
+  });
 }

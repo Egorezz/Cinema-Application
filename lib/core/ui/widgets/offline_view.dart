@@ -15,7 +15,7 @@ class OfflineView extends StatelessWidget {
       iconColor: AppColors.textSecondary,
       title: AppStrings.offlineTitle,
       message: AppStrings.offlineMessage,
-      actionLabel: AppStrings.retry,
+      actionLabel: _onRetry == null ? null : AppStrings.retry,
       onAction: _onRetry,
     );
   }

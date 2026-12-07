@@ -4,7 +4,9 @@ import 'package:cinema_app/core/ui/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 
 class StartupErrorApp extends StatelessWidget {
-  const StartupErrorApp({super.key});
+  const StartupErrorApp({super.key, this._details});
+
+  final String? _details;
 
   @override
   Widget build(BuildContext context) {
@@ -12,10 +14,10 @@ class StartupErrorApp extends StatelessWidget {
       title: AppStrings.appTitle,
       theme: AppTheme.light(),
       debugShowCheckedModeBanner: false,
-      home: const Scaffold(
+      home: Scaffold(
         body: ErrorView(
           title: AppStrings.startupErrorTitle,
-          message: AppStrings.startupErrorMessage,
+          message: _details ?? AppStrings.startupErrorMessage,
         ),
       ),
     );

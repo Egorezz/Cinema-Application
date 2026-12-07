@@ -24,7 +24,7 @@ class ErrorView extends StatelessWidget {
       iconColor: AppColors.error,
       title: _title,
       message: _message,
-      actionLabel: _retryLabel,
+      actionLabel: _onRetry == null ? null : _retryLabel,
       onAction: _onRetry,
     );
   }

@@ -10,7 +10,10 @@ class EmptyView extends StatelessWidget {
     this._message,
     this._actionLabel,
     this._onAction,
-  });
+  }) : assert(
+         (_actionLabel == null) == (_onAction == null),
+         'actionLabel and onAction must be given together',
+       );
 
   final String _title;
   final String? _message;
