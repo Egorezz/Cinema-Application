@@ -2,11 +2,10 @@ import 'package:cinema_app/core/l10n/ui_kit_strings.dart';
 import 'package:cinema_app/core/ui/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 
-/// [PosterCard] grid: long title, broken image and placeholders.
 class PostersDemo extends StatelessWidget {
   const PostersDemo({super.key});
 
-  static const _brokenImageUrl = 'https://invalid.example/poster.jpg';
+  static const _missingPosterPath = '/cinema-app-missing.jpg';
   static const _count = 6;
 
   @override
@@ -19,7 +18,7 @@ class PostersDemo extends StatelessWidget {
       itemBuilder: (context, index) => PosterCard(
         title: index == 0 ? UiKitStrings.longTitle : titles[index - 1],
         subtitle: UiKitStrings.sampleYears[index],
-        imageUrl: index == 1 ? _brokenImageUrl : null,
+        posterPath: index == 1 ? _missingPosterPath : null,
         onTap: () {},
       ),
     );
