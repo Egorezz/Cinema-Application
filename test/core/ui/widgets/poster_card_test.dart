@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('TC9: no imageUrl shows placeholder, title and handles tap', (
+  testWidgets('TC9: no posterPath shows placeholder, title and handles tap', (
     tester,
   ) async {
     var taps = 0;

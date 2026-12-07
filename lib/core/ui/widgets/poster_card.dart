@@ -1,29 +1,24 @@
 import 'package:cinema_app/core/ui/theme/app_colors.dart';
 import 'package:cinema_app/core/ui/theme/app_spacing.dart';
-import 'package:cinema_app/core/ui/widgets/poster_image.dart';
+import 'package:cinema_app/core/ui/widgets/tmdb_image.dart';
 import 'package:flutter/material.dart';
 
-/// Poster (2:3) with the title below and an optional subtitle (e.g. year).
 class PosterCard extends StatelessWidget {
   const PosterCard({
     required this._title,
     super.key,
-    this._imageUrl,
+    this._posterPath,
     this._subtitle,
     this._onTap,
   });
 
-  /// Height of the text block under the poster at text scale 1.0: gaps +
-  /// 2 title lines (titleSmall) + 1 subtitle line (bodySmall) + small margin.
   static const double baseTextAreaHeight = 76;
 
-  /// [baseTextAreaHeight] scaled by the user's text scale, so titles don't
-  /// overflow when the browser/OS font size is increased.
   static double textAreaHeightOf(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(baseTextAreaHeight);
 
   final String _title;
-  final String? _imageUrl;
+  final String? _posterPath;
   final String? _subtitle;
   final VoidCallback? _onTap;
 
@@ -46,7 +41,7 @@ class PosterCard extends StatelessWidget {
                 aspectRatio: 2 / 3,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(AppSpacing.radiusM),
-                  child: PosterImage(imageUrl: _imageUrl),
+                  child: TmdbImage(path: _posterPath),
                 ),
               ),
               SizedBox(
