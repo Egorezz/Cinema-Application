@@ -1,4 +1,5 @@
 import 'package:cinema_app/core/errors/failure.dart';
+import 'package:cinema_app/core/errors/network_failure.dart';
 import 'package:cinema_app/core/l10n/auth_strings.dart';
 
 sealed class AuthFailure extends Failure {
@@ -29,7 +30,7 @@ final class RateLimitedFailure extends AuthFailure {
   const RateLimitedFailure() : super(AuthStrings.rateLimited);
 }
 
-final class AuthNetworkFailure extends AuthFailure {
+final class AuthNetworkFailure extends AuthFailure implements NetworkFailure {
   const AuthNetworkFailure() : super(AuthStrings.network);
 }
 

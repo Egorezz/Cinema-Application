@@ -44,8 +44,8 @@ class UiKitPage extends StatelessWidget {
                       child: SkeletonsDemo(),
                     ),
                     ShowcaseSection(
-                      title: UiKitStrings.errors,
-                      child: ErrorDemo(),
+                      title: UiKitStrings.states,
+                      child: StatesDemo(),
                     ),
                   ],
                 ),

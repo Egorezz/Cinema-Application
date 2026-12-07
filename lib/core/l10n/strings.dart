@@ -8,6 +8,12 @@ abstract final class AppStrings {
   static const notFoundTitle = 'Страница не найдена';
   static const retry = 'Повторить';
   static const errorTitle = 'Что-то пошло не так';
+  static const emptyTitle = 'Ничего не найдено';
+  static const offlineTitle = 'Нет сети';
+  static const offlineMessage =
+      'Проверьте подключение к интернету и попробуйте ещё раз';
+  static const startupErrorTitle = 'Не удалось запустить приложение';
+  static const startupErrorMessage = 'Попробуйте обновить страницу позже';
   static const comingSoon = 'Раздел скоро появится';
   static const playerEpisodeTitle = 'Плеер — эпизод';
   static const playerMovieTitle = 'Плеер — фильм';
