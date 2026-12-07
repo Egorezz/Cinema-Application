@@ -10,7 +10,7 @@ abstract final class UiKitStrings {
   static const inputs = 'Поля ввода';
   static const posters = 'Постеры';
   static const skeletons = 'Заглушки';
-  static const errors = 'Ошибка';
+  static const states = 'Состояния';
 
   static const primary = 'Основная';
   static const secondary = 'Второстепенная';
@@ -26,6 +26,9 @@ abstract final class UiKitStrings {
       'карточки постера';
   static const errorMessage =
       'Не удалось загрузить данные. Проверьте соединение.';
+
+  static const emptyMessage = 'Попробуйте изменить фильтры или запрос.';
+  static const resetFilters = 'Сбросить фильтры';
 
   static const sampleTitles = [
     'Дюна',
