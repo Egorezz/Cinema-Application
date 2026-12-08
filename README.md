@@ -67,6 +67,30 @@ Dependency direction: `presentation → domain ← data`.
 - Hosting must rewrite every path to `index.html` (SPA fallback), otherwise a direct URL or reload returns 404. Configured in card 0.6.
 - Filter and season state lives in query parameters; auth/admin guards are added via the router `redirect`.
 
+## HLS playback spike (6.1)
+
+Both options were prototyped in Flutter Web 3.47.9 using the same hls.js 1.7.4 bundle served from the test origin and the same Mux Big Buck Bunny seed manifest. Each test required decoded video, advancing playback, and a completed seek to 20 seconds. [Test manifest](https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8)
+
+| Option | Integration and trade-offs |
+| --- | --- |
+| `video_player` 2.14.1 + `video_player_web_hls` 1.3.0 | Provides `VideoPlayerController` for play, pause, seek and position. The community web plugin replaces the standard `VideoPlayerPlatform` implementation and also requires a separately loaded hls.js script. It generally tries native HLS first when the browser advertises support, and can retry with hls.js on `MEDIA_ERR_SRC_NOT_SUPPORTED`. Version 1.3.0 calls `stopLoad()` on dispose but does not call `destroy()`. |
+| `dart:js_interop` + hls.js + `HtmlElementView` | Lets the app choose the playback path from the source format and feature detection, forward media and HLS errors, and explicitly destroy the HLS instance. The app owns the Flutter adapter, event subscriptions, controls and cleanup. |
+
+The two prototypes use the approaches documented by the package maintainer and Flutter. [Plugin setup](https://pub.dev/packages/video_player_web_hls), [Flutter platform views](https://docs.flutter.dev/platform-integration/web/web-content-in-flutter)
+
+| Browser | `video_player` + HLS plugin | Direct interop |
+| --- | --- | --- |
+| Chrome 158 on Windows | Passed via native HLS | Passed via hls.js |
+| Firefox 159 on Windows (Playwright build) | Passed via hls.js | Passed via hls.js |
+| Safari on iPhone (manual check) | Passed | Passed |
+| Chrome 145 on Android 17 (emulator) | Passed via native HLS on retry | Passed via hls.js on both runs |
+
+Chrome 158 and Android Chrome 145 played this manifest natively. On Android the plugin produced no advancing frames within the initial 1.2-second observation window, then played and completed the seek on a repeat test that allowed up to 12 seconds for playback to advance. Firefox's video element reported no native HLS support. The Safari result comes from a manual iPhone check over HTTPS. The direct prototype enabled the HTML video element's built-in controls. Both iPhone pages also provided the same play and seek test buttons.
+
+Use the direct interop approach for card 6.2. Embed a `<video playsinline>` via `HtmlElementView` and `package:web`. Prefer hls.js when `Hls.isSupported()` is true and fall back to `video.src` when the browser reports native HLS support. Use `video.src` directly for MP4. Surface playback errors and call `destroy()` when changing sources or leaving the player. This gives the Web-only app control of engine selection, errors and disposal. [hls.js setup and browser caveats](https://github.com/video-dev/hls.js#using-the-default-setup)
+
+The test stream played and could seek in Chrome, Firefox, Safari on iPhone and Android Chrome. Card 6.14 covers the full seed-media and CORS matrix.
+
 ## Environments
 
 Config is baked in at compile time via `--dart-define-from-file` and read only in `lib/core/config/` (`EnvConfig`). Keys: `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
