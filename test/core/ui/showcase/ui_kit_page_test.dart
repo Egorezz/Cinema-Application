@@ -3,7 +3,7 @@ import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../helpers/fake_auth_repository.dart';
+import '../../../helpers/fake_app_locator.dart';
 
 void main() {
   for (final size in const [Size(360, 800), Size(1920, 1080)]) {
@@ -18,7 +18,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         CinemaApp(
-          dependencies: fakeDependencies(),
+          locator: const FakeAppLocator().create(),
           initialLocation: AppRoutes.uiKit,
         ),
       );

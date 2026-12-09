@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cinema_app/app/di.dart';
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
 import 'package:cinema_app/features/auth/domain/entities/sign_up_outcome.dart';
 import 'package:cinema_app/features/auth/domain/repositories/admin_access_repository.dart';
@@ -63,8 +62,10 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<void> updatePassword({required String password}) async {
     lastNewPassword = password;
-    emit(null);
   }
+
+  @override
+  Future<void> signOutEverywhere() async => emit(null);
 }
 
 class FakeAdminAccessRepository implements AdminAccessRepository {
@@ -75,11 +76,3 @@ class FakeAdminAccessRepository implements AdminAccessRepository {
   @override
   Future<bool> isAdmin() async => _isAdmin;
 }
-
-AppDependencies fakeDependencies({
-  AuthRepository? authRepository,
-  bool isAdmin = false,
-}) => AppDependencies(
-  authRepository: authRepository ?? FakeAuthRepository(),
-  adminAccessRepository: FakeAdminAccessRepository(isAdmin: isAdmin),
-);

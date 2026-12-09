@@ -20,4 +20,6 @@ abstract interface class AuthRepository {
   Future<void> sendPasswordReset({required String email, String? returnTo});
 
   Future<void> updatePassword({required String password});
+
+  Future<void> signOutEverywhere();
 }

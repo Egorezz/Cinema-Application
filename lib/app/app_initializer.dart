@@ -7,13 +7,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
+import 'package:get_it/get_it.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 class AppInitializer {
   const AppInitializer({this._supabase = const SupabaseInitializer()});
 
   final SupabaseInitializer _supabase;
 
-  Future<AppDependencies> initialize() async {
+  Future<GetIt> initialize() async {
     WidgetsFlutterBinding.ensureInitialized();
     usePathUrlStrategy();
     if (!kDebugMode) ErrorWidget.builder = AppErrorWidget.builder;
@@ -22,6 +24,10 @@ class AppInitializer {
     config.debugWarnIfIncomplete();
     final launchUri = Uri.base;
     await _supabase.initialize(config);
-    return createDependencies(launchUri: launchUri);
+    final locator = GetIt.asNewInstance();
+    AppDependencies(locator)
+      ..registerBackend(Supabase.instance.client)
+      ..registerFeatures(launchUri: launchUri);
+    return locator;
   }
 }

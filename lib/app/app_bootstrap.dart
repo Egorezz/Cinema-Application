@@ -23,8 +23,8 @@ class AppBootstrap {
 
   Future<Widget> createRootApp() async {
     try {
-      final dependencies = await _initializer.initialize();
-      return CinemaApp(dependencies: dependencies);
+      final locator = await _initializer.initialize();
+      return CinemaApp(locator: locator);
     } on Object catch (error, stackTrace) {
       _errorReporter.report(error, stackTrace, library: 'startup');
       return StartupErrorApp(details: kDebugMode ? '$error' : null);

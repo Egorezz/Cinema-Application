@@ -1,29 +1,25 @@
 import 'package:cinema_app/features/auth/domain/failures/auth_failure.dart';
-import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
+import 'package:cinema_app/features/auth/domain/usecases/sign_up.dart';
 import 'package:cinema_app/features/auth/presentation/register/bloc/register_state.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_form_status.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class RegisterCubit extends Cubit<RegisterState> {
-  RegisterCubit(this._repository) : super(const RegisterState());
+  RegisterCubit({required this._signUp}) : super(const RegisterState());
 
-  final AuthRepository _repository;
+  final SignUp _signUp;
 
   Future<void> submit({required String email, required String password}) async {
     if (state.status == AuthFormStatus.submitting) return;
-    final trimmedEmail = email.trim();
     emit(const RegisterState(status: AuthFormStatus.submitting));
     try {
-      final outcome = await _repository.signUp(
-        email: trimmedEmail,
-        password: password,
-      );
+      final result = await _signUp(email: email, password: password);
       if (isClosed) return;
       emit(
         RegisterState(
           status: AuthFormStatus.success,
-          outcome: outcome,
-          email: trimmedEmail,
+          outcome: result.outcome,
+          email: result.email,
         ),
       );
     } on AuthFailure catch (failure) {

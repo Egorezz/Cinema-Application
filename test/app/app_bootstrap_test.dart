@@ -1,21 +1,21 @@
 import 'package:cinema_app/app/app.dart';
 import 'package:cinema_app/app/app_bootstrap.dart';
 import 'package:cinema_app/app/app_initializer.dart';
-import 'package:cinema_app/app/di.dart';
 import 'package:cinema_app/app/startup_error_app.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
 
-import '../helpers/fake_auth_repository.dart';
+import '../helpers/fake_app_locator.dart';
 
 class _ThrowingInitializer implements AppInitializer {
   @override
-  Future<AppDependencies> initialize() async => throw StateError('boom');
+  Future<GetIt> initialize() async => throw StateError('boom');
 }
 
 class _FakeInitializer implements AppInitializer {
   @override
-  Future<AppDependencies> initialize() async => fakeDependencies();
+  Future<GetIt> initialize() async => const FakeAppLocator().create();
 }
 
 void main() {

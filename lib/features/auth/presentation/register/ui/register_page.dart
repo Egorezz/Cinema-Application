@@ -6,7 +6,6 @@ import 'package:cinema_app/core/ui/theme/app_spacing.dart';
 import 'package:cinema_app/core/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/auth/domain/entities/sign_up_outcome.dart';
 import 'package:cinema_app/features/auth/domain/failures/auth_failure.dart';
-import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:cinema_app/features/auth/presentation/register/bloc/register_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/register/bloc/register_state.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_form_status.dart';
@@ -67,105 +66,102 @@ class _RegisterPageState extends State<RegisterPage> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => RegisterCubit(context.read<AuthRepository>()),
-      child: BlocConsumer<RegisterCubit, RegisterState>(
-        listener: _onStateChanged,
-        builder: (context, state) {
-          final email = state.email;
-          final submitting = state.status == AuthFormStatus.submitting;
-          final failure = state.failure;
-          final alreadyExists = failure is UserAlreadyExistsFailure;
-          final weakPassword = failure is WeakPasswordFailure;
-          final formFailure = alreadyExists || weakPassword ? null : failure;
-          return AuthFormLayout(
-            key: const Key('register_page'),
-            title: AuthStrings.registerTitle,
-            child:
-                state.outcome == SignUpOutcome.confirmationRequired &&
-                    email != null
-                ? CheckEmailView(
-                    key: const Key('register_check_email'),
-                    body: AuthStrings.checkEmailBody(email),
-                  )
-                : Form(
-                    key: _formKey,
-                    autovalidateMode: AutovalidateMode.onUserInteractionIfError,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        EmailField(
-                          key: const Key('register_email'),
-                          controller: _email,
-                          enabled: !submitting,
-                          errorText: alreadyExists ? failure.message : null,
-                        ),
-                        if (alreadyExists)
-                          Wrap(
-                            children: [
-                              AppButton.text(
-                                key: const Key('register_existing_login'),
-                                label: AuthStrings.toLogin,
-                                onPressed: () =>
-                                    context.goWithAuthReturnTo(AppRoutes.login),
+    return BlocConsumer<RegisterCubit, RegisterState>(
+      listener: _onStateChanged,
+      builder: (context, state) {
+        final email = state.email;
+        final submitting = state.status == AuthFormStatus.submitting;
+        final failure = state.failure;
+        final alreadyExists = failure is UserAlreadyExistsFailure;
+        final weakPassword = failure is WeakPasswordFailure;
+        final formFailure = alreadyExists || weakPassword ? null : failure;
+        return AuthFormLayout(
+          key: const Key('register_page'),
+          title: AuthStrings.registerTitle,
+          child:
+              state.outcome == SignUpOutcome.confirmationRequired &&
+                  email != null
+              ? CheckEmailView(
+                  key: const Key('register_check_email'),
+                  body: AuthStrings.checkEmailBody(email),
+                )
+              : Form(
+                  key: _formKey,
+                  autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      EmailField(
+                        key: const Key('register_email'),
+                        controller: _email,
+                        enabled: !submitting,
+                        errorText: alreadyExists ? failure.message : null,
+                      ),
+                      if (alreadyExists)
+                        Wrap(
+                          children: [
+                            AppButton.text(
+                              key: const Key('register_existing_login'),
+                              label: AuthStrings.toLogin,
+                              onPressed: () =>
+                                  context.goWithAuthReturnTo(AppRoutes.login),
+                            ),
+                            AppButton.text(
+                              key: const Key(
+                                'register_existing_forgot_password',
                               ),
-                              AppButton.text(
-                                key: const Key(
-                                  'register_existing_forgot_password',
-                                ),
-                                label: AuthStrings.forgotPasswordLink,
-                                onPressed: () => context.goWithAuthReturnTo(
-                                  AppRoutes.forgotPassword,
-                                ),
+                              label: AuthStrings.forgotPasswordLink,
+                              onPressed: () => context.goWithAuthReturnTo(
+                                AppRoutes.forgotPassword,
                               ),
-                            ],
-                          ),
-                        const SizedBox(height: AppSpacing.m),
-                        PasswordField(
-                          key: const Key('register_password'),
-                          controller: _password,
-                          label: AuthStrings.passwordLabel,
-                          validator: AuthValidators.newPassword,
-                          enabled: !submitting,
-                          errorText: weakPassword ? failure.message : null,
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: AppSpacing.m),
-                        PasswordField(
-                          key: const Key('register_confirm'),
-                          formFieldKey: _confirmFieldKey,
-                          controller: _confirm,
-                          label: AuthStrings.confirmPasswordLabel,
-                          validator: AuthValidators.confirmPassword(
-                            () => _password.text,
-                          ),
-                          enabled: !submitting,
-                          textInputAction: TextInputAction.done,
-                          onSubmitted: () => _submit(context),
+                      const SizedBox(height: AppSpacing.m),
+                      PasswordField(
+                        key: const Key('register_password'),
+                        controller: _password,
+                        label: AuthStrings.passwordLabel,
+                        validator: AuthValidators.newPassword,
+                        enabled: !submitting,
+                        errorText: weakPassword ? failure.message : null,
+                      ),
+                      const SizedBox(height: AppSpacing.m),
+                      PasswordField(
+                        key: const Key('register_confirm'),
+                        formFieldKey: _confirmFieldKey,
+                        controller: _confirm,
+                        label: AuthStrings.confirmPasswordLabel,
+                        validator: AuthValidators.confirmPassword(
+                          () => _password.text,
                         ),
-                        const SizedBox(height: AppSpacing.l),
-                        if (formFailure != null) AuthFormError(formFailure),
-                        AppButton.primary(
-                          key: const Key('register_submit'),
-                          label: AuthStrings.registerButton,
-                          isLoading: submitting,
-                          expand: true,
-                          onPressed: () => _submit(context),
-                        ),
-                        const SizedBox(height: AppSpacing.m),
-                        AuthSwitchLink(
-                          prompt: AuthStrings.haveAccount,
-                          label: AuthStrings.toLogin,
-                          linkKey: const Key('register_to_login'),
-                          onPressed: () =>
-                              context.goWithAuthReturnTo(AppRoutes.login),
-                        ),
-                      ],
-                    ),
+                        enabled: !submitting,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: () => _submit(context),
+                      ),
+                      const SizedBox(height: AppSpacing.l),
+                      if (formFailure != null) AuthFormError(formFailure),
+                      AppButton.primary(
+                        key: const Key('register_submit'),
+                        label: AuthStrings.registerButton,
+                        isLoading: submitting,
+                        expand: true,
+                        onPressed: () => _submit(context),
+                      ),
+                      const SizedBox(height: AppSpacing.m),
+                      AuthSwitchLink(
+                        prompt: AuthStrings.haveAccount,
+                        label: AuthStrings.toLogin,
+                        linkKey: const Key('register_to_login'),
+                        onPressed: () =>
+                            context.goWithAuthReturnTo(AppRoutes.login),
+                      ),
+                    ],
                   ),
-          );
-        },
-      ),
+                ),
+        );
+      },
     );
   }
 }

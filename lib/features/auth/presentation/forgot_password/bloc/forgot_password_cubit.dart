@@ -1,24 +1,22 @@
 import 'package:cinema_app/features/auth/domain/failures/auth_failure.dart';
-import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
+import 'package:cinema_app/features/auth/domain/usecases/send_password_reset.dart';
 import 'package:cinema_app/features/auth/presentation/forgot_password/bloc/forgot_password_state.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_form_status.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class ForgotPasswordCubit extends Cubit<ForgotPasswordState> {
-  ForgotPasswordCubit(this._repository) : super(const ForgotPasswordState());
+  ForgotPasswordCubit({required this._sendPasswordReset})
+    : super(const ForgotPasswordState());
 
-  final AuthRepository _repository;
+  final SendPasswordReset _sendPasswordReset;
 
   Future<void> submit({required String email, String? returnTo}) async {
     if (state.status == AuthFormStatus.submitting) return;
     emit(const ForgotPasswordState(status: AuthFormStatus.submitting));
     try {
-      await _repository.sendPasswordReset(
-        email: email.trim(),
-        returnTo: returnTo,
-      );
+      final sentTo = await _sendPasswordReset(email: email, returnTo: returnTo);
       if (isClosed) return;
-      emit(const ForgotPasswordState(status: AuthFormStatus.success));
+      emit(ForgotPasswordState(status: AuthFormStatus.success, email: sentTo));
     } on AuthFailure catch (failure) {
       if (isClosed) return;
       emit(

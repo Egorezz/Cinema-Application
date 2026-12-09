@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:cinema_app/app/app.dart';
-import 'package:cinema_app/app/di.dart';
 import 'package:cinema_app/core/l10n/auth_strings.dart';
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
 import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
@@ -9,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../../../helpers/fake_auth_repository.dart';
+import '../../../../../../helpers/fake_app_locator.dart';
 
 class _MockAuthRepository extends Mock implements AuthRepository;
 
@@ -35,10 +34,7 @@ void main() {
     await tester.pumpWidget(
       CinemaApp(
         key: UniqueKey(),
-        dependencies: AppDependencies(
-          authRepository: repository,
-          adminAccessRepository: FakeAdminAccessRepository(),
-        ),
+        locator: FakeAppLocator(authRepository: repository).create(),
       ),
     );
     await tester.pumpAndSettle();
