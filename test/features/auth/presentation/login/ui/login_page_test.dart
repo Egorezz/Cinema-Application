@@ -54,7 +54,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       CinemaApp(
-        locator: FakeAppLocator(authRepository: repository).create(),
+        locator: await FakeAppLocator(authRepository: repository).create(),
         initialLocation: location,
       ),
     );
@@ -168,15 +168,20 @@ void main() {
     );
   });
 
-  testWidgets('TC12: successful sign-in navigates home', (tester) async {
+  testWidgets('TC96: successful sign-in does not navigate by itself', (
+    tester,
+  ) async {
     stubSignIn(() async => user);
-    await pumpLogin(tester);
+    const location = '/login?from=%2Fprofile';
+    await pumpLogin(tester, location: location);
 
     await fillAndSubmit(tester);
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('home_page')), findsOneWidget);
     verify(() => repository.signIn(email: email, password: password)).called(1);
+    final page = find.byKey(const Key('login_page'));
+    expect(page, findsOneWidget);
+    expect(GoRouter.of(tester.element(page)).state.uri.toString(), location);
   });
 
   testWidgets('TC15: the register link keeps the return-to URL', (

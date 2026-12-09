@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cinema_app/core/l10n/auth_strings.dart';
+import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/features/auth/presentation/reset_password/bloc/reset_password_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/reset_password/bloc/reset_password_state.dart';
 import 'package:cinema_app/features/auth/presentation/reset_password/ui/widgets/widgets.dart';
@@ -10,6 +11,7 @@ import 'package:cinema_app/features/auth/presentation/shared/ui/widgets/widgets.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 class ResetPasswordPage extends StatelessWidget {
   const ResetPasswordPage({super.key});
@@ -18,6 +20,20 @@ class ResetPasswordPage extends StatelessWidget {
     if (state.status != AuthFormStatus.success) return;
     TextInput.finishAutofillContext();
     context.read<AuthCubit>().finishPasswordRecovery();
+  }
+
+  static Future<void> _cancelRecovery(BuildContext context) async {
+    final cubit = context.read<AuthCubit>();
+    final router = GoRouter.of(context);
+    await cubit.signOut();
+    if (cubit.state.signOutFailure != null) return;
+    if (cubit.state.user != null) {
+      await cubit.stream.firstWhere(
+        (state) => state.user == null,
+        orElse: () => cubit.state,
+      );
+    }
+    if (cubit.state.user == null) router.go(AppRoutes.home);
   }
 
   @override
@@ -41,6 +57,7 @@ class ResetPasswordPage extends StatelessWidget {
             submitting: submitting,
             failure: state.failure,
             onSubmitAttempt: context.read<ResetPasswordCubit>().clearFailure,
+            onCancel: () => unawaited(_cancelRecovery(context)),
             onSubmit: (password) => unawaited(
               context.read<ResetPasswordCubit>().submit(password: password),
             ),

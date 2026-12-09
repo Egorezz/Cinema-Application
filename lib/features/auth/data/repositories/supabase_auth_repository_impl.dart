@@ -70,9 +70,15 @@ class SupabaseAuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Stream<void> passwordRecoveryRequests() => _auth.onAuthStateChange
-      .where((state) => state.event == sb.AuthChangeEvent.passwordRecovery)
-      .map((_) {});
+  Stream<AuthUser> passwordRecoveryRequests() => _auth.onAuthStateChange.expand(
+    (state) {
+      final user = state.session?.user;
+      return [
+        if (state.event == sb.AuthChangeEvent.passwordRecovery && user != null)
+          user.toEntity(),
+      ];
+    },
+  );
 
   @override
   Future<void> sendPasswordReset({
@@ -91,7 +97,7 @@ class SupabaseAuthRepositoryImpl implements AuthRepository {
 
   String _resetRedirect(String? returnTo) {
     final redirect = Uri.parse(_passwordResetRedirectUrl);
-    final target = withReturnTo(redirect.path, returnTo);
+    final target = redirect.path.withReturnTo(returnTo);
     return redirect.resolve(target).toString();
   }
 

@@ -25,12 +25,12 @@ void main() {
   const formError = Key('auth_form_error');
 
   late _MockAuthRepository repository;
-  late StreamController<void> recoveries;
+  late StreamController<AuthUser> recoveries;
   late StreamController<AuthUser?> changes;
 
   setUp(() {
     repository = _MockAuthRepository();
-    recoveries = StreamController<void>.broadcast();
+    recoveries = StreamController<AuthUser>.broadcast();
     changes = StreamController<AuthUser?>.broadcast();
     when(() => repository.currentUser).thenReturn(user);
     when(() => repository.authStateChanges()).thenAnswer((_) => changes.stream);
@@ -60,7 +60,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       CinemaApp(
-        locator: FakeAppLocator(
+        locator: await FakeAppLocator(
           authRepository: repository,
           launchUri: Uri.parse('http://localhost:3000/reset-password?code=x'),
         ).create(),
@@ -69,7 +69,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     if (!recovering) return;
-    recoveries.add(null);
+    recoveries.add(user);
     await tester.pumpAndSettle();
   }
 
@@ -162,6 +162,21 @@ void main() {
 
       expect(find.byKey(const Key('login_page')), findsOneWidget);
     });
+  });
+
+  testWidgets('TC119: cancel signs out of the recovery session and opens '
+      'home', (tester) async {
+    when(() => repository.signOut()).thenAnswer((_) async {
+      when(() => repository.currentUser).thenReturn(null);
+      changes.add(null);
+    });
+    await pumpPage(tester);
+
+    await tester.tap(find.byKey(const Key('reset_password_cancel')));
+    await tester.pumpAndSettle();
+
+    verify(() => repository.signOut()).called(1);
+    expect(find.byKey(const Key('home_page')), findsOneWidget);
   });
 
   testWidgets('TC60: sign-out while saving keeps the form instead of the '

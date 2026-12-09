@@ -17,7 +17,7 @@ void main() {
     await tester.pumpWidget(
       CinemaApp(
         key: ValueKey(location),
-        locator: const FakeAppLocator().create(),
+        locator: await const FakeAppLocator().create(),
         initialLocation: location,
       ),
     );

@@ -10,6 +10,7 @@ class ResetPasswordForm extends StatefulWidget {
   const ResetPasswordForm({
     required this._onSubmit,
     required this._onSubmitAttempt,
+    required this._onCancel,
     super.key,
     this._submitting = false,
     this._failure,
@@ -17,6 +18,7 @@ class ResetPasswordForm extends StatefulWidget {
 
   final ValueChanged<String> _onSubmit;
   final VoidCallback _onSubmitAttempt;
+  final VoidCallback _onCancel;
   final bool _submitting;
   final AuthFailure? _failure;
 
@@ -98,6 +100,12 @@ class _ResetPasswordFormState extends State<ResetPasswordForm> {
               isLoading: submitting,
               expand: true,
               onPressed: _submit,
+            ),
+            const SizedBox(height: AppSpacing.s),
+            AppButton.text(
+              key: const Key('reset_password_cancel'),
+              label: AuthStrings.cancelRecoveryButton,
+              onPressed: submitting ? null : widget._onCancel,
             ),
           ],
         ),

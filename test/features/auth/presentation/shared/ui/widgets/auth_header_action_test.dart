@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cinema_app/app/app.dart';
 import 'package:cinema_app/core/l10n/auth_strings.dart';
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
+import 'package:cinema_app/features/auth/domain/failures/auth_failure.dart';
 import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,7 +35,7 @@ void main() {
     await tester.pumpWidget(
       CinemaApp(
         key: UniqueKey(),
-        locator: FakeAppLocator(authRepository: repository).create(),
+        locator: await FakeAppLocator(authRepository: repository).create(),
       ),
     );
     await tester.pumpAndSettle();
@@ -56,5 +57,28 @@ void main() {
     await tester.tap(find.text(AuthStrings.logoutButton));
     await tester.pump();
     verify(() => repository.signOut()).called(1);
+  });
+
+  testWidgets('TC77: a failed sign-out shows a snackbar on every tap and '
+      'keeps the user signed in', (tester) async {
+    when(() => repository.currentUser).thenReturn(user);
+    when(() => repository.signOut())
+        .thenAnswer((_) async => throw const AuthNetworkFailure());
+    await pumpHome(tester);
+
+    for (var tap = 0; tap < 2; tap++) {
+      await tester.tap(find.text(AuthStrings.logoutButton));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text(AuthStrings.network), findsOneWidget, reason: '$tap');
+      tester
+          .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+          .removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+      expect(find.text(AuthStrings.network), findsNothing);
+    }
+    expect(find.text('user@cinema.local'), findsOneWidget);
+    verify(() => repository.signOut()).called(2);
   });
 }

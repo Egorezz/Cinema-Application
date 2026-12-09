@@ -25,11 +25,12 @@ void main() {
     passwordResetRedirectUrl: resetUrl,
   );
 
-  GetIt createLocator() {
+  Future<GetIt> createLocator() async {
     final locator = GetIt.asNewInstance();
-    AppDependencies(locator)
+    final dependencies = AppDependencies(locator)
       ..registerBackend(Supabase.instance.client)
       ..registerFeatures(launchUri: Uri.base);
+    await dependencies.start();
     return locator;
   }
 
@@ -55,9 +56,11 @@ void main() {
 
     repository = await reinit();
     expect(repository.currentUser?.email, 'user@cinema.local');
-    final cubit = createLocator()<AuthCubit>();
+    final locator = await createLocator();
+    final cubit = locator<AuthCubit>();
     expect(cubit.state.status, AuthStatus.authenticated);
     await cubit.close();
+    await locator.reset();
 
     await repository.signOut();
     repository = await reinit();
@@ -73,7 +76,7 @@ void main() {
     final repository = createRepository();
     await repository.signOut();
     await tester.pumpWidget(
-      CinemaApp(locator: createLocator(), initialLocation: '/watch/1'),
+      CinemaApp(locator: await createLocator(), initialLocation: '/watch/1'),
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('login_page')), findsOneWidget);

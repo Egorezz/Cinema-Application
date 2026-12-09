@@ -280,11 +280,13 @@ void main() {
     );
   });
 
-  test('TC44: passwordRecoveryRequests emits only recovery events', () {
+  test('TC44: passwordRecoveryRequests emits only recovery events with the '
+      'recovery session user', () {
     final u1 = _user('u1');
     when(() => auth.onAuthStateChange).thenAnswer(
       (_) => Stream.fromIterable([
         sb.AuthState(sb.AuthChangeEvent.signedIn, _session(u1)),
+        const sb.AuthState(sb.AuthChangeEvent.passwordRecovery, null),
         sb.AuthState(sb.AuthChangeEvent.passwordRecovery, _session(u1)),
         sb.AuthState(sb.AuthChangeEvent.userUpdated, _session(u1)),
       ]),
@@ -292,7 +294,10 @@ void main() {
 
     expect(
       repository.passwordRecoveryRequests(),
-      emitsInOrder([null, emitsDone]),
+      emitsInOrder([
+        const AuthUser(id: 'u1', email: 'u1@cinema.local'),
+        emitsDone,
+      ]),
     );
   });
 

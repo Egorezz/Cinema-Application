@@ -5,7 +5,7 @@ import 'package:cinema_app/core/ui/coming_soon_page.dart';
 import 'package:cinema_app/core/ui/not_found_page.dart';
 import 'package:cinema_app/core/ui/showcase/ui_kit_page.dart';
 import 'package:cinema_app/features/about/presentation/about/ui/about_page.dart';
-import 'package:cinema_app/features/auth/domain/repositories/admin_access_repository.dart';
+import 'package:cinema_app/features/auth/domain/usecases/get_current_session.dart';
 import 'package:cinema_app/features/auth/presentation/forgot_password/bloc/forgot_password_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/forgot_password/ui/forgot_password_page.dart';
 import 'package:cinema_app/features/auth/presentation/login/bloc/login_cubit.dart';
@@ -14,8 +14,6 @@ import 'package:cinema_app/features/auth/presentation/register/bloc/register_cub
 import 'package:cinema_app/features/auth/presentation/register/ui/register_page.dart';
 import 'package:cinema_app/features/auth/presentation/reset_password/bloc/reset_password_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/reset_password/ui/reset_password_page.dart';
-import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
-import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_state.dart';
 import 'package:cinema_app/features/auth/presentation/shared/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/catalog/presentation/home/ui/home_page.dart';
 import 'package:flutter/foundation.dart';
@@ -29,19 +27,14 @@ class AppRouter {
   final GetIt _locator;
 
   GoRouter build({
-    required AuthCubit authCubit,
     required Listenable refreshListenable,
     String initialLocation = AppRoutes.home,
   }) {
-    final adminAccess = _locator<AdminAccessRepository>();
+    final guard = RouteGuard(_locator<GetCurrentSession>());
     return GoRouter(
       initialLocation: initialLocation,
       refreshListenable: refreshListenable,
-      redirect: (context, state) => guardRedirect(
-        location: state.uri,
-        isSignedIn: authCubit.state.status == AuthStatus.authenticated,
-        isAdmin: adminAccess.isAdmin,
-      ),
+      redirect: (context, state) => guard.holdRecovery(state.uri),
       routes: [
         GoRoute(
           path: AppRoutes.home,
@@ -54,6 +47,7 @@ class AppRouter {
         ),
         GoRoute(
           path: AppRoutes.login,
+          redirect: (context, state) => guard.leaveAuthPage(state.uri),
           builder: (context, state) => BlocProvider(
             create: (_) => _locator<LoginCubit>(),
             child: const LoginPage(),
@@ -61,6 +55,7 @@ class AppRouter {
         ),
         GoRoute(
           path: AppRoutes.register,
+          redirect: (context, state) => guard.leaveAuthPage(state.uri),
           builder: (context, state) => BlocProvider(
             create: (_) => _locator<RegisterCubit>(),
             child: const RegisterPage(),
@@ -82,6 +77,7 @@ class AppRouter {
         ),
         GoRoute(
           path: AppRoutes.watchMovie,
+          redirect: (context, state) => guard.requireSignIn(state.uri),
           builder: (context, state) => ComingSoonPage(
             key: const Key('coming_soon_watch_movie'),
             title: AppStrings.playerMovieTitle,
@@ -92,6 +88,7 @@ class AppRouter {
         ),
         GoRoute(
           path: AppRoutes.watchEpisode,
+          redirect: (context, state) => guard.requireSignIn(state.uri),
           builder: (context, state) => ComingSoonPage(
             key: const Key('coming_soon_watch_episode'),
             title: AppStrings.playerEpisodeTitle,
@@ -102,6 +99,7 @@ class AppRouter {
         ),
         GoRoute(
           path: AppRoutes.subscriptions,
+          redirect: (context, state) => guard.requireSignIn(state.uri),
           builder: (context, state) => const ComingSoonPage(
             key: Key('coming_soon_subscriptions'),
             title: AppStrings.subscriptionsTitle,
@@ -109,6 +107,7 @@ class AppRouter {
         ),
         GoRoute(
           path: AppRoutes.profile,
+          redirect: (context, state) => guard.requireSignIn(state.uri),
           builder: (context, state) => const ComingSoonPage(
             key: Key('coming_soon_profile'),
             title: AppStrings.profileTitle,
@@ -116,6 +115,7 @@ class AppRouter {
         ),
         GoRoute(
           path: AppRoutes.admin,
+          redirect: (context, state) => guard.requireAdmin(state.uri),
           builder: (context, state) => const ComingSoonPage(
             key: Key('coming_soon_admin'),
             title: AppStrings.adminTitle,

@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:cinema_app/features/auth/data/repositories/supabase_admin_access_repository_impl.dart';
+import 'package:cinema_app/features/auth/data/repositories/supabase_user_role_repository_impl.dart';
+import 'package:cinema_app/features/auth/domain/entities/user_role.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
@@ -21,26 +22,29 @@ class _FakeRpcBuilder<T> extends Fake implements sb.PostgrestFilterBuilder<T> {
 
 void main() {
   late _MockSupabaseClient client;
-  late SupabaseAdminAccessRepositoryImpl repository;
+  late SupabaseUserRoleRepositoryImpl repository;
 
   setUp(() {
     client = _MockSupabaseClient();
-    repository = SupabaseAdminAccessRepositoryImpl(client);
+    repository = SupabaseUserRoleRepositoryImpl(client);
   });
 
   void stubRpc(Future<bool> Function() result) =>
       when(() => client.rpc<bool>('is_admin'))
           .thenAnswer((_) => _FakeRpcBuilder(result));
 
-  test('TC13: isAdmin returns the RPC result and rethrows its error', () async {
-    stubRpc(() async => true);
-    expect(await repository.isAdmin(), isTrue);
+  test(
+    'TC71: currentRole maps the is_admin RPC and rethrows its error',
+    () async {
+      stubRpc(() async => true);
+      expect(await repository.currentRole(), UserRole.admin);
 
-    stubRpc(() async => false);
-    expect(await repository.isAdmin(), isFalse);
+      stubRpc(() async => false);
+      expect(await repository.currentRole(), UserRole.user);
 
-    const error = sb.PostgrestException(message: 'boom');
-    stubRpc(() async => throw error);
-    await expectLater(repository.isAdmin(), throwsA(error));
-  });
+      const error = sb.PostgrestException(message: 'boom');
+      stubRpc(() async => throw error);
+      await expectLater(repository.currentRole(), throwsA(error));
+    },
+  );
 }

@@ -1,49 +1,37 @@
-import 'dart:developer';
-
 import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/router/return_path.dart';
+import 'package:cinema_app/features/auth/domain/usecases/get_current_session.dart';
 
-Future<String?> guardRedirect({
-  required Uri location,
-  required bool isSignedIn,
-  required Future<bool> Function() isAdmin,
-}) async {
-  final path = location.path;
-  final adminPath = _isAdminPath(path);
+class RouteGuard {
+  const RouteGuard(this._getCurrentSession);
 
-  if (!isSignedIn && (adminPath || _isAuthOnlyPath(path))) {
-    return Uri(
-      path: AppRoutes.login,
-      queryParameters: {AppRoutes.returnToParam: location.toString()},
-    ).toString();
+  final GetCurrentSession _getCurrentSession;
+
+  String? holdRecovery(Uri location) {
+    if (!_getCurrentSession().recoveringPassword) return null;
+    if (location.path == AppRoutes.resetPassword) return null;
+    return AppRoutes.resetPassword;
   }
 
-  if (adminPath && isSignedIn) {
-    try {
-      return await isAdmin() ? null : AppRoutes.home;
-    } on Object catch (error, stackTrace) {
-      log(
-        'is_admin check failed',
-        name: 'router',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      return AppRoutes.home;
-    }
+  String? requireSignIn(Uri location) {
+    if (_getCurrentSession().isSignedIn) return null;
+    return _loginFor(location);
   }
 
-  if (isSignedIn && (path == AppRoutes.login || path == AppRoutes.register)) {
-    return safeReturnPath(location.queryParameters[AppRoutes.returnToParam]) ??
+  String? requireAdmin(Uri location) {
+    final session = _getCurrentSession();
+    if (!session.isSignedIn) return _loginFor(location);
+    return session.access.canOpenAdmin ? null : AppRoutes.home;
+  }
+
+  String? leaveAuthPage(Uri location) {
+    if (!_getCurrentSession().isSignedIn) return null;
+    return location.queryParameters[AppRoutes.returnToParam].safeReturnPath ??
         AppRoutes.home;
   }
 
-  return null;
+  String _loginFor(Uri location) => Uri(
+    path: AppRoutes.login,
+    queryParameters: {AppRoutes.returnToParam: location.toString()},
+  ).toString();
 }
-
-bool _isAdminPath(String path) =>
-    path == AppRoutes.admin || path.startsWith('${AppRoutes.admin}/');
-
-bool _isAuthOnlyPath(String path) =>
-    path.startsWith('/watch/') ||
-    path == AppRoutes.subscriptions ||
-    path == AppRoutes.profile;

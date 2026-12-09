@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:cinema_app/app/app.dart';
 import 'package:cinema_app/core/l10n/strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/ui/not_found_page.dart';
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
+import 'package:cinema_app/features/auth/domain/entities/user_role.dart';
+import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
@@ -12,11 +17,13 @@ import '../helpers/fake_auth_repository.dart';
 
 void main() {
   const user = AuthUser(id: 'u1', email: 'user@cinema.local');
+  const other = AuthUser(id: 'u2', email: 'other@cinema.local');
 
   Future<void> pumpAt(
     WidgetTester tester,
     String location, {
     FakeAuthRepository? repository,
+    FakeUserRoleRepository? roles,
     bool isAdmin = false,
     Uri? launchUri,
   }) async {
@@ -26,8 +33,10 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       CinemaApp(
-        locator: FakeAppLocator(
+        key: UniqueKey(),
+        locator: await FakeAppLocator(
           authRepository: repository,
+          roleRepository: roles,
           isAdmin: isAdmin,
           launchUri: launchUri,
         ).create(),
@@ -37,9 +46,23 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  GoRouter routerOf(WidgetTester tester) =>
+      GoRouter.of(tester.element(find.byType(Scaffold).first));
+
   String currentLocation(WidgetTester tester) =>
-      GoRouter.of(tester.element(find.byType(Scaffold).first)).state.uri
-          .toString();
+      routerOf(tester).state.uri.toString();
+
+  Future<void> logIn(WidgetTester tester) async {
+    await tester.enterText(
+      find.byKey(const Key('login_email')),
+      'user@cinema.local',
+    );
+    await tester.enterText(
+      find.byKey(const Key('login_password')),
+      'user12345',
+    );
+    await tester.tap(find.byKey(const Key('login_submit')));
+  }
 
   testWidgets('TC2: deep link /about shows AboutPage', (tester) async {
     await pumpAt(tester, AppRoutes.about);
@@ -84,21 +107,13 @@ void main() {
     expect(find.byKey(const Key('about_page')), findsOneWidget);
   });
 
-  testWidgets('TC8: guest on /watch/1 logs in and returns to /watch/1', (
+  testWidgets('TC83: TC8 guest on /watch/1 logs in and returns to /watch/1', (
     tester,
   ) async {
     await pumpAt(tester, '/watch/1');
     expect(find.byKey(const Key('login_page')), findsOneWidget);
 
-    await tester.enterText(
-      find.byKey(const Key('login_email')),
-      'user@cinema.local',
-    );
-    await tester.enterText(
-      find.byKey(const Key('login_password')),
-      'user12345',
-    );
-    await tester.tap(find.byKey(const Key('login_submit')));
+    await logIn(tester);
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('coming_soon_watch_episode')), findsOneWidget);
@@ -106,7 +121,7 @@ void main() {
     expect(currentLocation(tester), '/watch/1');
   });
 
-  testWidgets('TC9: signing out on /profile redirects to login', (
+  testWidgets('TC83: TC9 signing out on /profile redirects to login', (
     tester,
   ) async {
     final repository = FakeAuthRepository(user: user);
@@ -123,7 +138,7 @@ void main() {
     'http://localhost:3000/reset-password?code=x',
   );
 
-  testWidgets('TC16: TC52 regression — a recovery request opens the '
+  testWidgets('TC83: TC16 TC52 regression — a recovery request opens the '
       'reset-password form', (tester) async {
     final repository = FakeAuthRepository(user: user);
     await pumpAt(
@@ -140,7 +155,7 @@ void main() {
     expect(find.byKey(const Key('reset_password_new')), findsOneWidget);
   });
 
-  testWidgets('TC17: a recovery request on /reset-password does not '
+  testWidgets('TC83: TC17 a recovery request on /reset-password does not '
       'navigate again', (tester) async {
     final repository = FakeAuthRepository(user: user);
     await pumpAt(
@@ -165,7 +180,7 @@ void main() {
     (AppRoutes.profile, 'coming_soon_profile', null),
     (AppRoutes.admin, 'coming_soon_admin', null),
   ]) {
-    testWidgets('TC14: signed-in admin deep link $path opens $pageKey', (
+    testWidgets('TC82: TC14 signed-in admin deep link $path opens $pageKey', (
       tester,
     ) async {
       await pumpAt(
@@ -179,4 +194,114 @@ void main() {
       if (detail != null) expect(find.text(detail), findsOneWidget);
     });
   }
+
+  testWidgets('TC81: /admin sends a guest to login and a non-admin home', (
+    tester,
+  ) async {
+    await pumpAt(tester, AppRoutes.admin);
+
+    expect(find.byKey(const Key('login_page')), findsOneWidget);
+    expect(routerOf(tester).state.uri.queryParameters['from'], '/admin');
+
+    await pumpAt(
+      tester,
+      AppRoutes.admin,
+      repository: FakeAuthRepository(user: user),
+    );
+
+    expect(find.byKey(const Key('home_page')), findsOneWidget);
+    expect(currentLocation(tester), AppRoutes.home);
+  });
+
+  testWidgets('TC90: after login the router waits for the access and goes '
+      'straight to the return path', (tester) async {
+    final roles = FakeUserRoleRepository();
+    final pending = Completer<UserRole>();
+    roles.pending = pending;
+    await pumpAt(tester, '/watch/1', roles: roles);
+
+    await logIn(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('login_page')), findsOneWidget);
+    expect(currentLocation(tester), '/login?from=%2Fwatch%2F1');
+
+    pending.complete(UserRole.user);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('coming_soon_watch_episode')), findsOneWidget);
+    expect(currentLocation(tester), '/watch/1');
+  });
+
+  Future<FakeAuthRepository> pumpRecovering(WidgetTester tester) async {
+    final repository = FakeAuthRepository(user: user);
+    await pumpAt(
+      tester,
+      AppRoutes.home,
+      repository: repository,
+      launchUri: recoveryLaunch,
+    );
+    repository.emitRecovery();
+    await tester.pumpAndSettle();
+    expect(currentLocation(tester), AppRoutes.resetPassword);
+    return repository;
+  }
+
+  testWidgets('TC95: recovery keeps every page on /reset-password until '
+      'finished', (tester) async {
+    await pumpRecovering(tester);
+
+    for (final location in const [AppRoutes.profile, AppRoutes.home]) {
+      routerOf(tester).go(location);
+      await tester.pumpAndSettle();
+
+      expect(currentLocation(tester), AppRoutes.resetPassword);
+      expect(find.byKey(const Key('reset_password_new')), findsOneWidget);
+    }
+
+    tester
+        .element(find.byKey(const Key('reset_password_page')))
+        .read<AuthCubit>()
+        .finishPasswordRecovery();
+    await tester.pumpAndSettle();
+    routerOf(tester).go(AppRoutes.profile);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('coming_soon_profile')), findsOneWidget);
+  });
+
+  testWidgets('TC104: sign-out during recovery ends the phase', (tester) async {
+    final repository = await pumpRecovering(tester);
+
+    repository.emit(null);
+    await tester.pumpAndSettle();
+    routerOf(tester).go(AppRoutes.profile);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('login_page')), findsOneWidget);
+    expect(routerOf(tester).state.uri.queryParameters['from'], '/profile');
+  });
+
+  testWidgets('TC98: an account switch never shows /admin with the previous '
+      "user's access", (tester) async {
+    final repository = FakeAuthRepository(user: user);
+    final roles = FakeUserRoleRepository(role: UserRole.admin);
+    await pumpAt(tester, AppRoutes.admin, repository: repository, roles: roles);
+    expect(find.byKey(const Key('coming_soon_admin')), findsOneWidget);
+
+    final pending = Completer<UserRole>();
+    roles.pending = pending;
+    repository.emit(other);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('coming_soon_admin')), findsNothing);
+    expect(routerOf(tester).state.uri.path, AppRoutes.login);
+    expect(routerOf(tester).state.uri.queryParameters['from'], '/admin');
+
+    pending.complete(UserRole.user);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('home_page')), findsOneWidget);
+    expect(currentLocation(tester), AppRoutes.home);
+  });
 }
