@@ -29,10 +29,9 @@ class EnvConfig {
       : 'EnvConfig: missing ${missingKeys.join(', ')}. '
             'Run with --dart-define-from-file=env/dev.json '
             '(see env/example.json).';
-}
 
-/// Prints [EnvConfig.missingKeysWarning] in debug builds; no-op otherwise.
-void debugWarnMissingEnv(EnvConfig config) {
-  final warning = config.missingKeysWarning;
-  if (kDebugMode && warning != null) debugPrint(warning);
+  void debugWarnIfIncomplete() {
+    final warning = missingKeysWarning;
+    if (kDebugMode && warning != null) debugPrint(warning);
+  }
 }

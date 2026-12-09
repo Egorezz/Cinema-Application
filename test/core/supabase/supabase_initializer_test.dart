@@ -1,5 +1,5 @@
 import 'package:cinema_app/core/config/env_config.dart';
-import 'package:cinema_app/core/supabase/supabase_init.dart';
+import 'package:cinema_app/core/supabase/supabase_initializer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -7,7 +7,7 @@ void main() {
     const config = EnvConfig(supabaseUrl: '', supabaseAnonKey: '');
 
     await expectLater(
-      initSupabase(config),
+      const SupabaseInitializer().initialize(config),
       throwsA(
         isA<StateError>().having(
           (e) => e.message,

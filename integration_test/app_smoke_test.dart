@@ -7,7 +7,7 @@ import 'package:integration_test/integration_test.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('TC5: real main() boots in Chrome with path URLs (no #)', (
+  testWidgets('TC4: real main() boots in Chrome with path URLs (no #)', (
     tester,
   ) async {
     await app.main();
