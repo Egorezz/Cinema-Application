@@ -34,7 +34,7 @@ lib/
     <feature>/           auth, catalog, title, player, subscriptions,
       data/              profile, admin, push, about
       domain/
-      presentation/      cubit|bloc/, pages/, widgets/
+      presentation/      <screen>/{bloc,ui}/, shared/{bloc,ui}/
 test/                    mirrors lib/
 integration_test/        critical e2e flows (one file per flow)
 test_driver/             integration_test driver for web
@@ -155,7 +155,7 @@ npx supabase migration new <name>  # new migration
 **Auth (client):**
 - `AppBootstrap` / `AppInitializer` (`lib/app/`) initialise Supabase via `lib/core/supabase/supabase_initializer.dart` before `runApp`. The app must be built with `--dart-define-from-file=env/dev.json` (or prod); with missing keys it fails fast with a `StateError` naming them (startup error screen + console error).
 - The session is persisted by the SDK in browser `localStorage` (key `sb-<host>-auth-token`, e.g. `sb-127-auth-token` locally) and restored before `runApp`, so a page reload keeps the user signed in.
-- App-wide session state: `AuthCubit` at the app root (`lib/features/auth/presentation/cubit/`), fed by `AuthRepository.authStateChanges()`. Supabase auth errors are mapped to typed `AuthFailure`s with Russian messages in `lib/features/auth/data/mappers/`.
+- App-wide session state: `AuthCubit` at the app root (`lib/features/auth/presentation/shared/bloc/auth/`), fed by `AuthRepository.authStateChanges()`. Supabase auth errors are mapped to typed `AuthFailure`s with Russian messages in `lib/features/auth/data/mappers/`.
 - Auth uses the PKCE flow (SDK default on web): open the email-confirmation link in the same browser where sign-up started.
 
 **Auth (screens):**

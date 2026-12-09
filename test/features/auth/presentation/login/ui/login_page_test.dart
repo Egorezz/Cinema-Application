@@ -199,6 +199,22 @@ void main() {
     );
   });
 
+  testWidgets('TC66: the register link drops an unsafe return path', (
+    tester,
+  ) async {
+    await pumpLogin(tester, location: '/login?from=%2F%2Fevil.com');
+
+    await tester.tap(find.byKey(const Key('login_to_register')));
+    await tester.pumpAndSettle();
+
+    final page = find.byKey(const Key('register_page'));
+    expect(page, findsOneWidget);
+    expect(
+      GoRouter.of(tester.element(page)).state.uri.toString(),
+      AppRoutes.register,
+    );
+  });
+
   testWidgets('TC50: the forgot-password link opens the recovery page', (
     tester,
   ) async {

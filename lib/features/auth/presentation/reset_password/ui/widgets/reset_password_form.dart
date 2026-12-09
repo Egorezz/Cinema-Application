@@ -62,7 +62,6 @@ class _ResetPasswordFormState extends State<ResetPasswordForm> {
         failure is WeakPasswordFailure || failure is SamePasswordFailure;
     final formFailure = fieldFailure ? null : failure;
     final submitting = widget._submitting;
-    final theme = Theme.of(context);
     return AutofillGroup(
       child: Form(
         key: _formKey,
@@ -92,17 +91,7 @@ class _ResetPasswordFormState extends State<ResetPasswordForm> {
               onSubmitted: _submit,
             ),
             const SizedBox(height: AppSpacing.l),
-            if (formFailure != null) ...[
-              Text(
-                formFailure.message,
-                key: const Key('auth_form_error'),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.m),
-            ],
+            if (formFailure != null) AuthFormError(formFailure),
             AppButton.primary(
               key: const Key('reset_password_submit'),
               label: AuthStrings.savePasswordButton,

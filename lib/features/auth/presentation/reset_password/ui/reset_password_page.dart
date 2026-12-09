@@ -1,8 +1,6 @@
 import 'dart:async';
 
 import 'package:cinema_app/core/l10n/auth_strings.dart';
-import 'package:cinema_app/core/router/app_routes.dart';
-import 'package:cinema_app/core/router/return_path.dart';
 import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:cinema_app/features/auth/presentation/reset_password/bloc/reset_password_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/reset_password/bloc/reset_password_state.dart';
@@ -13,7 +11,6 @@ import 'package:cinema_app/features/auth/presentation/shared/ui/widgets/widgets.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 
 class ResetPasswordPage extends StatelessWidget {
   const ResetPasswordPage({super.key});
@@ -26,9 +23,6 @@ class ResetPasswordPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final returnTo = safeReturnPath(
-      GoRouterState.of(context).uri.queryParameters[AppRoutes.returnToParam],
-    );
     final recovering = context.select<AuthCubit, bool>(
       (cubit) => cubit.state.recoveringPassword,
     );
@@ -40,14 +34,10 @@ class ResetPasswordPage extends StatelessWidget {
           final submitting = state.status == AuthFormStatus.submitting;
           final Widget child;
           if (state.status == AuthFormStatus.success) {
-            child = PasswordChangedView(
-              key: const Key('reset_password_done'),
-              returnTo: returnTo,
-            );
+            child = const PasswordChangedView(key: Key('reset_password_done'));
           } else if (!recovering && !submitting) {
-            child = ResetLinkInvalidView(
-              returnTo: returnTo,
-              key: const Key('reset_password_invalid'),
+            child = const ResetLinkInvalidView(
+              key: Key('reset_password_invalid'),
             );
           } else {
             child = ResetPasswordForm(
