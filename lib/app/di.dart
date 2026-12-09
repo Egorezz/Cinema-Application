@@ -1,16 +1,20 @@
 import 'package:cinema_app/core/router/app_routes.dart';
-import 'package:cinema_app/features/auth/data/repositories/supabase_admin_access_repository_impl.dart';
+import 'package:cinema_app/features/auth/data/repositories/session_repository_impl.dart';
 import 'package:cinema_app/features/auth/data/repositories/supabase_auth_repository_impl.dart';
-import 'package:cinema_app/features/auth/domain/repositories/admin_access_repository.dart';
+import 'package:cinema_app/features/auth/data/repositories/supabase_user_role_repository_impl.dart';
 import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
-import 'package:cinema_app/features/auth/domain/usecases/get_current_user.dart';
+import 'package:cinema_app/features/auth/domain/repositories/session_repository.dart';
+import 'package:cinema_app/features/auth/domain/repositories/user_role_repository.dart';
+import 'package:cinema_app/features/auth/domain/usecases/finish_password_recovery.dart';
+import 'package:cinema_app/features/auth/domain/usecases/get_current_session.dart';
+import 'package:cinema_app/features/auth/domain/usecases/resolve_user_access.dart';
 import 'package:cinema_app/features/auth/domain/usecases/send_password_reset.dart';
 import 'package:cinema_app/features/auth/domain/usecases/sign_in.dart';
 import 'package:cinema_app/features/auth/domain/usecases/sign_out.dart';
 import 'package:cinema_app/features/auth/domain/usecases/sign_up.dart';
 import 'package:cinema_app/features/auth/domain/usecases/update_password.dart';
-import 'package:cinema_app/features/auth/domain/usecases/watch_auth_user.dart';
 import 'package:cinema_app/features/auth/domain/usecases/watch_password_recovery.dart';
+import 'package:cinema_app/features/auth/domain/usecases/watch_session.dart';
 import 'package:cinema_app/features/auth/presentation/forgot_password/bloc/forgot_password_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/login/bloc/login_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/register/bloc/register_cubit.dart';
@@ -34,23 +38,23 @@ class AppDependencies {
               .toString(),
         ),
       )
-      ..registerSingleton<AdminAccessRepository>(
-        SupabaseAdminAccessRepositoryImpl(client),
+      ..registerSingleton<UserRoleRepository>(
+        SupabaseUserRoleRepositoryImpl(client),
       );
   }
 
   void registerFeatures({required Uri launchUri}) {
     _registerAuthUseCases(launchUri);
+    _registerSession();
     _registerAuthCubits();
   }
+
+  Future<void> start() => _locator<SessionRepository>().restore();
 
   void _registerAuthUseCases(Uri launchUri) {
     _locator
       ..registerLazySingleton(
-        () => GetCurrentUser(repository: _locator<AuthRepository>()),
-      )
-      ..registerLazySingleton(
-        () => WatchAuthUser(repository: _locator<AuthRepository>()),
+        () => ResolveUserAccess(repository: _locator<UserRoleRepository>()),
       )
       ..registerLazySingleton(
         () => WatchPasswordRecovery(
@@ -75,13 +79,35 @@ class AppDependencies {
       );
   }
 
+  void _registerSession() {
+    final session = SessionRepositoryImpl(
+      authRepository: _locator<AuthRepository>(),
+      resolveUserAccess: _locator<ResolveUserAccess>(),
+      watchPasswordRecovery: _locator<WatchPasswordRecovery>(),
+    );
+    _locator
+      ..registerSingleton<SessionRepository>(
+        session,
+        dispose: (_) => session.dispose(),
+      )
+      ..registerLazySingleton(
+        () => GetCurrentSession(repository: _locator<SessionRepository>()),
+      )
+      ..registerLazySingleton(
+        () => WatchSession(repository: _locator<SessionRepository>()),
+      )
+      ..registerLazySingleton(
+        () => FinishPasswordRecovery(repository: _locator<SessionRepository>()),
+      );
+  }
+
   void _registerAuthCubits() {
     _locator
       ..registerFactory(
         () => AuthCubit(
-          getCurrentUser: _locator<GetCurrentUser>(),
-          watchAuthUser: _locator<WatchAuthUser>(),
-          watchPasswordRecovery: _locator<WatchPasswordRecovery>(),
+          getCurrentSession: _locator<GetCurrentSession>(),
+          watchSession: _locator<WatchSession>(),
+          finishPasswordRecovery: _locator<FinishPasswordRecovery>(),
           signOut: _locator<SignOut>(),
         ),
       )

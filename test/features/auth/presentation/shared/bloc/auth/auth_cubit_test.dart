@@ -2,119 +2,131 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
+import 'package:cinema_app/features/auth/domain/entities/user_access.dart';
+import 'package:cinema_app/features/auth/domain/entities/user_session.dart';
 import 'package:cinema_app/features/auth/domain/failures/auth_failure.dart';
-import 'package:cinema_app/features/auth/domain/usecases/get_current_user.dart';
+import 'package:cinema_app/features/auth/domain/usecases/finish_password_recovery.dart';
+import 'package:cinema_app/features/auth/domain/usecases/get_current_session.dart';
 import 'package:cinema_app/features/auth/domain/usecases/sign_out.dart';
-import 'package:cinema_app/features/auth/domain/usecases/watch_auth_user.dart';
-import 'package:cinema_app/features/auth/domain/usecases/watch_password_recovery.dart';
+import 'package:cinema_app/features/auth/domain/usecases/watch_session.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _MockGetCurrentUser extends Mock implements GetCurrentUser;
+class _MockGetCurrentSession extends Mock implements GetCurrentSession;
 
-class _MockWatchAuthUser extends Mock implements WatchAuthUser;
+class _MockWatchSession extends Mock implements WatchSession;
 
-class _MockWatchPasswordRecovery extends Mock implements WatchPasswordRecovery;
+class _MockFinishPasswordRecovery extends Mock
+    implements FinishPasswordRecovery;
 
 class _MockSignOut extends Mock implements SignOut;
 
 void main() {
   const u1 = AuthUser(id: 'u1', email: 'u1@cinema.local');
-  const u2 = AuthUser(id: 'u2', email: 'u2@cinema.local');
+  const admin = UserAccess(canOpenAdmin: true);
 
-  late _MockGetCurrentUser getCurrentUser;
-  late _MockWatchAuthUser watchAuthUser;
-  late _MockWatchPasswordRecovery watchPasswordRecovery;
+  late _MockGetCurrentSession getCurrentSession;
+  late _MockWatchSession watchSession;
+  late _MockFinishPasswordRecovery finishPasswordRecovery;
   late _MockSignOut signOut;
-  late StreamController<AuthUser?> changes;
-  late StreamController<void> recoveries;
+  late StreamController<UserSession> sessions;
 
   setUp(() {
-    getCurrentUser = _MockGetCurrentUser();
-    watchAuthUser = _MockWatchAuthUser();
-    watchPasswordRecovery = _MockWatchPasswordRecovery();
+    getCurrentSession = _MockGetCurrentSession();
+    watchSession = _MockWatchSession();
+    finishPasswordRecovery = _MockFinishPasswordRecovery();
     signOut = _MockSignOut();
-    changes = StreamController<AuthUser?>();
-    recoveries = StreamController<void>();
-    when(() => watchAuthUser()).thenAnswer((_) => changes.stream);
-    when(() => watchPasswordRecovery()).thenAnswer((_) => recoveries.stream);
+    sessions = StreamController<UserSession>();
+    when(() => watchSession()).thenAnswer((_) => sessions.stream);
+    when(() => getCurrentSession()).thenReturn(const UserSession.guest());
   });
 
-  tearDown(() async {
-    await changes.close();
-    await recoveries.close();
-  });
+  tearDown(() => sessions.close());
 
   AuthCubit buildCubit() => AuthCubit(
-    getCurrentUser: getCurrentUser,
-    watchAuthUser: watchAuthUser,
-    watchPasswordRecovery: watchPasswordRecovery,
+    getCurrentSession: getCurrentSession,
+    watchSession: watchSession,
+    finishPasswordRecovery: finishPasswordRecovery,
     signOut: signOut,
   );
 
-  group('TC14: AuthCubit over auth use cases', () {
+  group('TC75: AuthCubit mirrors the session', () {
     blocTest<AuthCubit, AuthState>(
-      'TC45: a recovery request flags the signed-in user until finished or '
-      'signed out',
-      setUp: () => when(() => getCurrentUser()).thenReturn(u1),
+      'maps every session event 1:1',
       build: buildCubit,
-      act: (cubit) async {
-        recoveries.add(null);
-        await pumpEventQueue();
-        changes.add(u1);
-        await pumpEventQueue();
-        cubit.finishPasswordRecovery();
-        recoveries.add(null);
-        await pumpEventQueue();
-        changes.add(null);
-      },
+      act: (_) => sessions
+        ..add(
+          const UserSession.signedIn(
+            u1,
+            access: admin,
+            recoveringPassword: true,
+          ),
+        )
+        ..add(const UserSession.guest()),
       expect: () => const [
-        AuthState.authenticated(u1, recoveringPassword: true),
-        AuthState.authenticated(u1),
-        AuthState.authenticated(u1, recoveringPassword: true),
+        AuthState.authenticated(u1, access: admin, recoveringPassword: true),
         AuthState.unauthenticated(),
       ],
     );
 
-    test('TC6: starts authenticated from the restored session', () async {
-      when(() => getCurrentUser()).thenReturn(u1);
+    test('starts from the current session', () async {
+      when(() => getCurrentSession())
+          .thenReturn(const UserSession.signedIn(u1, access: admin));
 
       final cubit = buildCubit();
       addTearDown(cubit.close);
 
-      expect(cubit.state, const AuthState.authenticated(u1));
+      expect(cubit.state, const AuthState.authenticated(u1, access: admin));
     });
 
-    blocTest<AuthCubit, AuthState>(
-      'TC7: follows auth changes, including a user switch',
-      setUp: () => when(() => getCurrentUser()).thenReturn(null),
-      build: buildCubit,
-      act: (_) => changes
-        ..add(u1)
-        ..add(u2)
-        ..add(null),
-      expect: () => const [
-        AuthState.authenticated(u1),
-        AuthState.authenticated(u2),
-        AuthState.unauthenticated(),
-      ],
-    );
-
-    test('TC8: signOut delegates and rethrows the failure, close cancels the '
-        'subscription', () async {
-      when(() => getCurrentUser()).thenReturn(u1);
-      when(() => signOut()).thenThrow(const AuthNetworkFailure());
+    test('finishPasswordRecovery calls the use case', () async {
       final cubit = buildCubit();
+      addTearDown(cubit.close);
 
-      await expectLater(cubit.signOut, throwsA(isA<AuthNetworkFailure>()));
-      verify(() => signOut()).called(1);
-      expect(cubit.state, const AuthState.authenticated(u1));
+      cubit.finishPasswordRecovery();
 
-      expect(changes.hasListener, isTrue);
-      await cubit.close();
-      expect(changes.hasListener, isFalse);
+      verify(() => finishPasswordRecovery()).called(1);
     });
   });
+
+  test('TC76: a failed signOut completes normally and exposes the failure; '
+      'close cancels the subscription', () async {
+    when(() => getCurrentSession())
+        .thenReturn(const UserSession.signedIn(u1, access: UserAccess.none()));
+    when(() => signOut()).thenThrow(const AuthNetworkFailure());
+    final cubit = buildCubit();
+
+    await cubit.signOut();
+
+    verify(() => signOut()).called(1);
+    expect(
+      cubit.state,
+      const AuthState.authenticated(u1, signOutFailure: AuthNetworkFailure()),
+    );
+    expect(sessions.hasListener, isTrue);
+    await cubit.close();
+    expect(sessions.hasListener, isFalse);
+  });
+
+  blocTest<AuthCubit, AuthState>(
+    'TC89: a repeated identical sign-out failure is a new state',
+    setUp: () {
+      when(
+        () => getCurrentSession(),
+      ).thenReturn(const UserSession.signedIn(u1, access: UserAccess.none()));
+      when(() => signOut()).thenThrow(const AuthNetworkFailure());
+    },
+    build: buildCubit,
+    act: (cubit) async {
+      await cubit.signOut();
+      await cubit.signOut();
+    },
+    expect: () => const [
+      AuthState.authenticated(u1, signOutFailure: AuthNetworkFailure()),
+      AuthState.authenticated(u1),
+      AuthState.authenticated(u1, signOutFailure: AuthNetworkFailure()),
+    ],
+  );
 }

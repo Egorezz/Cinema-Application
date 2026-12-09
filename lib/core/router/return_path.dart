@@ -7,22 +7,27 @@ const Set<String> _authFlowPaths = {
   AppRoutes.resetPassword,
 };
 
-String? safeReturnPath(String? from) {
-  if (from == null || from.isEmpty) return null;
-  if (!from.startsWith('/')) return null;
-  if (from.startsWith('//') || from.startsWith(r'/\')) return null;
-  final uri = Uri.tryParse(from);
-  if (uri == null || uri.hasScheme || uri.hasAuthority) return null;
-  if (_authFlowPaths.contains(uri.path)) return null;
-  return from;
+extension SafeReturnPath on String? {
+  String? get safeReturnPath {
+    final from = this;
+    if (from == null || from.isEmpty) return null;
+    if (!from.startsWith('/')) return null;
+    if (from.startsWith('//') || from.startsWith(r'/\')) return null;
+    final uri = Uri.tryParse(from);
+    if (uri == null || uri.hasScheme || uri.hasAuthority) return null;
+    if (_authFlowPaths.contains(uri.path)) return null;
+    return from;
+  }
 }
 
-String withReturnTo(String path, String? from) {
-  final returnTo = safeReturnPath(from);
-  return Uri(
-    path: path,
-    queryParameters: returnTo == null
-        ? null
-        : {AppRoutes.returnToParam: returnTo},
-  ).toString();
+extension ReturnToLink on String {
+  String withReturnTo(String? from) {
+    final returnTo = from.safeReturnPath;
+    return Uri(
+      path: this,
+      queryParameters: returnTo == null
+          ? null
+          : {AppRoutes.returnToParam: returnTo},
+    ).toString();
+  }
 }

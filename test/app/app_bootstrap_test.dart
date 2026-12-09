@@ -15,7 +15,7 @@ class _ThrowingInitializer implements AppInitializer {
 
 class _FakeInitializer implements AppInitializer {
   @override
-  Future<GetIt> initialize() async => const FakeAppLocator().create();
+  Future<GetIt> initialize() => const FakeAppLocator().create();
 }
 
 void main() {

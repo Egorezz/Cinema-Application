@@ -59,9 +59,6 @@ class _RegisterPageState extends State<RegisterPage> {
   void _onStateChanged(BuildContext context, RegisterState state) {
     if (state.status != AuthFormStatus.success) return;
     TextInput.finishAutofillContext();
-    if (state.outcome == SignUpOutcome.signedIn) {
-      context.goToAuthReturnOrHome();
-    }
   }
 
   @override

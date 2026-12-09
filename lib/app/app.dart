@@ -5,8 +5,8 @@ import 'package:cinema_app/core/l10n/strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/router/stream_listenable.dart';
 import 'package:cinema_app/core/ui/theme/app_theme.dart';
+import 'package:cinema_app/features/auth/domain/usecases/watch_session.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
-import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
@@ -28,7 +28,7 @@ class CinemaApp extends StatefulWidget {
 
 class _CinemaAppState extends State<CinemaApp> {
   late final AuthCubit _authCubit;
-  late final StreamListenable _authListenable;
+  late final StreamListenable _sessionListenable;
   late final GoRouter _router;
 
   @override
@@ -36,24 +36,17 @@ class _CinemaAppState extends State<CinemaApp> {
     super.initState();
     final locator = widget._locator;
     _authCubit = locator<AuthCubit>();
-    _authListenable = StreamListenable(_authCubit.stream);
+    _sessionListenable = StreamListenable(locator<WatchSession>()());
     _router = AppRouter(locator).build(
-      authCubit: _authCubit,
-      refreshListenable: _authListenable,
+      refreshListenable: _sessionListenable,
       initialLocation: widget._initialLocation,
     );
-  }
-
-  void _onRecoveryStarted(BuildContext context, AuthState state) {
-    final path = _router.routerDelegate.currentConfiguration.uri.path;
-    if (path == AppRoutes.resetPassword) return;
-    _router.go(AppRoutes.resetPassword);
   }
 
   @override
   void dispose() {
     _router.dispose();
-    _authListenable.dispose();
+    _sessionListenable.dispose();
     unawaited(_authCubit.close());
     super.dispose();
   }
@@ -62,17 +55,12 @@ class _CinemaAppState extends State<CinemaApp> {
   Widget build(BuildContext context) {
     return BlocProvider<AuthCubit>.value(
       value: _authCubit,
-      child: BlocListener<AuthCubit, AuthState>(
-        listenWhen: (previous, current) =>
-            !previous.recoveringPassword && current.recoveringPassword,
-        listener: _onRecoveryStarted,
-        child: MaterialApp.router(
-          title: AppStrings.appTitle,
-          theme: AppTheme.light(),
-          themeMode: ThemeMode.light,
-          routerConfig: _router,
-          debugShowCheckedModeBanner: false,
-        ),
+      child: MaterialApp.router(
+        title: AppStrings.appTitle,
+        theme: AppTheme.light(),
+        themeMode: ThemeMode.light,
+        routerConfig: _router,
+        debugShowCheckedModeBanner: false,
       ),
     );
   }

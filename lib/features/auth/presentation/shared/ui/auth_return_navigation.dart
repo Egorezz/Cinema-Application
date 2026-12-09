@@ -4,13 +4,12 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 extension AuthReturnNavigation on BuildContext {
-  String? get authReturnTo => safeReturnPath(
-    GoRouterState.of(this).uri.queryParameters[AppRoutes.returnToParam],
-  );
+  String? get authReturnTo =>
+      GoRouterState.of(this)
+          .uri
+          .queryParameters[AppRoutes.returnToParam]
+          .safeReturnPath;
 
   void goWithAuthReturnTo(String path) =>
-      GoRouter.of(this).go(withReturnTo(path, authReturnTo));
-
-  void goToAuthReturnOrHome() =>
-      GoRouter.of(this).go(authReturnTo ?? AppRoutes.home);
+      GoRouter.of(this).go(path.withReturnTo(authReturnTo));
 }

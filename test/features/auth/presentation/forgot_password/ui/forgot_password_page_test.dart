@@ -23,7 +23,7 @@ void main() {
     final repository = FakeAuthRepository();
     await tester.pumpWidget(
       CinemaApp(
-        locator: FakeAppLocator(authRepository: repository).create(),
+        locator: await FakeAppLocator(authRepository: repository).create(),
         initialLocation: location,
       ),
     );

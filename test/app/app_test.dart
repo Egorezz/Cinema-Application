@@ -7,7 +7,7 @@ import '../helpers/fake_app_locator.dart';
 void main() {
   testWidgets('TC1: CinemaApp shows the home page on start', (tester) async {
     await tester.pumpWidget(
-      CinemaApp(locator: const FakeAppLocator().create()),
+      CinemaApp(locator: await const FakeAppLocator().create()),
     );
     await tester.pumpAndSettle();
 
@@ -18,7 +18,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      CinemaApp(locator: const FakeAppLocator().create()),
+      CinemaApp(locator: await const FakeAppLocator().create()),
     );
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));

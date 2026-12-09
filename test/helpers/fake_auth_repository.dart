@@ -2,18 +2,24 @@ import 'dart:async';
 
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
 import 'package:cinema_app/features/auth/domain/entities/sign_up_outcome.dart';
-import 'package:cinema_app/features/auth/domain/repositories/admin_access_repository.dart';
+import 'package:cinema_app/features/auth/domain/entities/user_role.dart';
 import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
+import 'package:cinema_app/features/auth/domain/repositories/user_role_repository.dart';
 
 class FakeAuthRepository implements AuthRepository {
   FakeAuthRepository({AuthUser? user}) : _currentUser = user;
 
   final _changes = StreamController<AuthUser?>.broadcast();
-  final _recoveries = StreamController<void>.broadcast();
+  final _recoveries = StreamController<AuthUser>.broadcast();
   AuthUser? _currentUser;
   String? lastResetEmail;
   String? lastResetReturnTo;
   String? lastNewPassword;
+
+  int authStateChangesCalls = 0;
+  int recoveryRequestsCalls = 0;
+
+  bool get hasAuthListener => _changes.hasListener;
 
   @override
   AuthUser? get currentUser => _currentUser;
@@ -23,8 +29,13 @@ class FakeAuthRepository implements AuthRepository {
     _changes.add(user);
   }
 
+  void emitAuthError(Object error) => _changes.addError(error);
+
   @override
-  Stream<AuthUser?> authStateChanges() => _changes.stream;
+  Stream<AuthUser?> authStateChanges() {
+    authStateChangesCalls++;
+    return _changes.stream;
+  }
 
   @override
   Future<SignUpOutcome> signUp({
@@ -45,10 +56,17 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<void> signOut() async => emit(null);
 
-  void emitRecovery() => _recoveries.add(null);
+  void emitRecovery([AuthUser? user]) {
+    final recovering = user ?? _currentUser;
+    if (recovering == null) return;
+    _recoveries.add(recovering);
+  }
 
   @override
-  Stream<void> passwordRecoveryRequests() => _recoveries.stream;
+  Stream<AuthUser> passwordRecoveryRequests() {
+    recoveryRequestsCalls++;
+    return _recoveries.stream;
+  }
 
   @override
   Future<void> sendPasswordReset({
@@ -68,11 +86,21 @@ class FakeAuthRepository implements AuthRepository {
   Future<void> signOutEverywhere() async => emit(null);
 }
 
-class FakeAdminAccessRepository implements AdminAccessRepository {
-  FakeAdminAccessRepository({this._isAdmin = false});
+class FakeUserRoleRepository implements UserRoleRepository {
+  FakeUserRoleRepository({this.role = UserRole.user, this.error, this.pending});
 
-  final bool _isAdmin;
+  UserRole role;
+  Exception? error;
+  Completer<UserRole>? pending;
+  int calls = 0;
 
   @override
-  Future<bool> isAdmin() async => _isAdmin;
+  Future<UserRole> currentRole() async {
+    calls++;
+    final hold = pending;
+    if (hold != null) return await hold.future;
+    final failure = error;
+    if (failure != null) throw failure;
+    return role;
+  }
 }

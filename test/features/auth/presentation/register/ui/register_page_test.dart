@@ -6,6 +6,7 @@ import 'package:cinema_app/features/auth/domain/failures/auth_failure.dart';
 import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../../helpers/fake_app_locator.dart';
@@ -48,7 +49,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       CinemaApp(
-        locator: FakeAppLocator(authRepository: repository).create(),
+        locator: await FakeAppLocator(authRepository: repository).create(),
         initialLocation: AppRoutes.register,
       ),
     );
@@ -199,12 +200,18 @@ void main() {
     expect(find.text(AuthStrings.passwordsDoNotMatch), findsNothing);
   });
 
-  testWidgets('TC27: signedIn navigates home', (tester) async {
+  testWidgets('TC96: signedIn does not navigate by itself', (tester) async {
     stubSignUp(() async => SignUpOutcome.signedIn);
     await pumpRegister(tester);
 
     await fillAndSubmit(tester);
 
-    expect(find.byKey(const Key('home_page')), findsOneWidget);
+    final page = find.byKey(const Key('register_page'));
+    expect(page, findsOneWidget);
+    expect(
+      GoRouter.of(tester.element(page)).state.uri.toString(),
+      AppRoutes.register,
+    );
+    expect(find.byKey(const Key('register_check_email')), findsNothing);
   });
 }

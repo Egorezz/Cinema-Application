@@ -25,9 +25,10 @@ class AppInitializer {
     final launchUri = Uri.base;
     await _supabase.initialize(config);
     final locator = GetIt.asNewInstance();
-    AppDependencies(locator)
+    final dependencies = AppDependencies(locator)
       ..registerBackend(Supabase.instance.client)
       ..registerFeatures(launchUri: launchUri);
+    await dependencies.start();
     return locator;
   }
 }

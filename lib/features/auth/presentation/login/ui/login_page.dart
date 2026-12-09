@@ -42,7 +42,6 @@ class _LoginPageState extends State<LoginPage> {
   void _onStateChanged(BuildContext context, LoginState state) {
     if (state.status != AuthFormStatus.success) return;
     TextInput.finishAutofillContext();
-    context.goToAuthReturnOrHome();
   }
 
   @override
