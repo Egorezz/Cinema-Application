@@ -37,7 +37,6 @@ void main() {
     repository = SupabaseAuthRepositoryImpl(
       auth,
       passwordResetRedirectUrl: resetUrl,
-      openedFromRecoveryLink: true,
     );
   });
 
@@ -201,8 +200,8 @@ void main() {
     await expectLater(signUp, throwsA(isA<UserAlreadyExistsFailure>()));
   });
 
-  test('TC42: sendPasswordReset sends the trimmed email with the redirect '
-      'URL and maps the rate limit', () async {
+  test('TC9: TC42 sendPasswordReset sends the email unchanged with the '
+      'redirect URL and maps the rate limit', () async {
     when(
       () => auth.resetPasswordForEmail(
         any(),
@@ -212,7 +211,7 @@ void main() {
 
     await repository.sendPasswordReset(email: ' a@b.c ');
 
-    verify(() => auth.resetPasswordForEmail('a@b.c', redirectTo: resetUrl))
+    verify(() => auth.resetPasswordForEmail(' a@b.c ', redirectTo: resetUrl))
         .called(1);
 
     when(
@@ -297,61 +296,47 @@ void main() {
     );
   });
 
-  test('TC56: passwordRecoveryRequests listens only in the tab opened from '
-      'the recovery link', () async {
+  test('TC9: passwordRecoveryRequests forwards recovery events without a '
+      'constructor flag', () async {
     final u1 = _user('u1');
     when(() => auth.onAuthStateChange).thenAnswer(
       (_) => Stream.fromIterable([
         sb.AuthState(sb.AuthChangeEvent.passwordRecovery, _session(u1)),
       ]),
     );
-    final otherTab = SupabaseAuthRepositoryImpl(
-      auth,
-      passwordResetRedirectUrl: resetUrl,
-    );
 
-    expect(await otherTab.passwordRecoveryRequests().toList(), isEmpty);
     expect(await repository.passwordRecoveryRequests().toList(), hasLength(1));
   });
 
-  group('TC57: updatePassword signs out everywhere', () {
-    void stubUpdateUser() => when(
+  test('TC9: updatePassword calls updateUser and never signOut', () async {
+    when(
       () => auth.updateUser(any()),
     ).thenAnswer((_) async => sb.UserResponse.fromJson(_user('u1').toJson()));
 
-    test('TC57: updateUser then global signOut', () async {
-      stubUpdateUser();
+    await repository.updatePassword(password: 'newpass1');
+
+    verify(() => auth.updateUser(any())).called(1);
+    verifyNever(() => auth.signOut(scope: any(named: 'scope')));
+  });
+
+  group('TC8: signOutEverywhere', () {
+    test('TC8: signs out with the global scope', () async {
       when(() => auth.signOut(scope: any(named: 'scope')))
           .thenAnswer((_) async {});
 
-      await repository.updatePassword(password: 'newpass1');
+      await repository.signOutEverywhere();
 
-      verifyInOrder([
-        () => auth.updateUser(any()),
-        () => auth.signOut(scope: sb.SignOutScope.global),
-      ]);
+      verify(() => auth.signOut(scope: sb.SignOutScope.global)).called(1);
     });
 
-    test('TC57: completes when signOut fails', () async {
-      stubUpdateUser();
+    test('TC8: maps a network error to AuthNetworkFailure', () async {
       when(() => auth.signOut(scope: any(named: 'scope')))
           .thenThrow(sb.AuthRetryableFetchException());
 
       await expectLater(
-        repository.updatePassword(password: 'newpass1'),
-        completes,
-      );
-    });
-
-    test('TC57: no signOut when updateUser fails', () async {
-      when(() => auth.updateUser(any()))
-          .thenThrow(sb.AuthRetryableFetchException());
-
-      await expectLater(
-        repository.updatePassword(password: 'newpass1'),
+        repository.signOutEverywhere(),
         throwsA(isA<AuthNetworkFailure>()),
       );
-      verifyNever(() => auth.signOut(scope: any(named: 'scope')));
     });
   });
 }

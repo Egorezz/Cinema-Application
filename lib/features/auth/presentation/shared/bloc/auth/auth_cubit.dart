@@ -1,27 +1,33 @@
 import 'dart:async';
 
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
-import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
+import 'package:cinema_app/features/auth/domain/usecases/get_current_user.dart';
+import 'package:cinema_app/features/auth/domain/usecases/sign_out.dart';
+import 'package:cinema_app/features/auth/domain/usecases/watch_auth_user.dart';
+import 'package:cinema_app/features/auth/domain/usecases/watch_password_recovery.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_state.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class AuthCubit extends Cubit<AuthState> {
-  AuthCubit(this._repository) : super(_initialState(_repository.currentUser)) {
-    _userSubscription = _repository.authStateChanges().listen(
-      _onUser,
-      onError: addError,
-    );
-    _recoverySubscription = _repository.passwordRecoveryRequests().listen(
+  AuthCubit({
+    required this._getCurrentUser,
+    required WatchAuthUser watchAuthUser,
+    required WatchPasswordRecovery watchPasswordRecovery,
+    required this._signOut,
+  }) : super(_initialState(_getCurrentUser())) {
+    _userSubscription = watchAuthUser().listen(_onUser, onError: addError);
+    _recoverySubscription = watchPasswordRecovery().listen(
       (_) => _onRecovery(),
       onError: addError,
     );
   }
 
-  final AuthRepository _repository;
+  final GetCurrentUser _getCurrentUser;
+  final SignOut _signOut;
   late final StreamSubscription<AuthUser?> _userSubscription;
   late final StreamSubscription<void> _recoverySubscription;
 
-  Future<void> signOut() => _repository.signOut();
+  Future<void> signOut() => _signOut();
 
   void finishPasswordRecovery() {
     final user = state.user;
@@ -43,7 +49,7 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   void _onRecovery() {
-    final user = state.user ?? _repository.currentUser;
+    final user = state.user ?? _getCurrentUser();
     if (user == null) return;
     emit(AuthState.authenticated(user, recoveringPassword: true));
   }

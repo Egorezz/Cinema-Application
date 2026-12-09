@@ -6,7 +6,7 @@ import 'package:cinema_app/core/ui/widgets/error_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../helpers/fake_auth_repository.dart';
+import '../helpers/fake_app_locator.dart';
 
 void main() {
   Future<void> pumpAt(WidgetTester tester, String location, Size size) async {
@@ -17,7 +17,7 @@ void main() {
     await tester.pumpWidget(
       CinemaApp(
         key: ValueKey(location),
-        dependencies: fakeDependencies(),
+        locator: const FakeAppLocator().create(),
         initialLocation: location,
       ),
     );

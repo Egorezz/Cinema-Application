@@ -1,5 +1,3 @@
-import 'dart:developer';
-
 import 'package:cinema_app/core/router/return_path.dart';
 import 'package:cinema_app/features/auth/data/mappers/auth_failure_mapper.dart';
 import 'package:cinema_app/features/auth/data/mappers/auth_user_mapper.dart';
@@ -13,12 +11,10 @@ class SupabaseAuthRepositoryImpl implements AuthRepository {
   SupabaseAuthRepositoryImpl(
     this._auth, {
     required this._passwordResetRedirectUrl,
-    this._openedFromRecoveryLink = false,
   });
 
   final sb.GoTrueClient _auth;
   final String _passwordResetRedirectUrl;
-  final bool _openedFromRecoveryLink;
 
   @override
   AuthUser? get currentUser => _auth.currentUser?.toEntity();
@@ -74,12 +70,9 @@ class SupabaseAuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Stream<void> passwordRecoveryRequests() {
-    if (!_openedFromRecoveryLink) return const Stream.empty();
-    return _auth.onAuthStateChange
-        .where((state) => state.event == sb.AuthChangeEvent.passwordRecovery)
-        .map((_) {});
-  }
+  Stream<void> passwordRecoveryRequests() => _auth.onAuthStateChange
+      .where((state) => state.event == sb.AuthChangeEvent.passwordRecovery)
+      .map((_) {});
 
   @override
   Future<void> sendPasswordReset({
@@ -88,7 +81,7 @@ class SupabaseAuthRepositoryImpl implements AuthRepository {
   }) async {
     try {
       await _auth.resetPasswordForEmail(
-        email.trim(),
+        email,
         redirectTo: _resetRedirect(returnTo),
       );
     } on Object catch (e) {
@@ -109,15 +102,14 @@ class SupabaseAuthRepositoryImpl implements AuthRepository {
     } on Object catch (e) {
       throw mapAuthError(e);
     }
+  }
+
+  @override
+  Future<void> signOutEverywhere() async {
     try {
       await _auth.signOut(scope: sb.SignOutScope.global);
-    } on Object catch (error, stackTrace) {
-      log(
-        'global sign out after password change failed',
-        name: 'auth',
-        error: error,
-        stackTrace: stackTrace,
-      );
+    } on Object catch (e) {
+      throw mapAuthError(e);
     }
   }
 }

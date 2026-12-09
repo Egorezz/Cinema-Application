@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../../helpers/fake_app_locator.dart';
 import '../../../../../helpers/fake_auth_repository.dart';
 
 void main() {
@@ -22,7 +23,7 @@ void main() {
     final repository = FakeAuthRepository();
     await tester.pumpWidget(
       CinemaApp(
-        dependencies: fakeDependencies(authRepository: repository),
+        locator: FakeAppLocator(authRepository: repository).create(),
         initialLocation: location,
       ),
     );

@@ -2,13 +2,14 @@ import 'package:cinema_app/app/app.dart';
 import 'package:cinema_app/app/di.dart';
 import 'package:cinema_app/core/config/env_config.dart';
 import 'package:cinema_app/core/supabase/supabase_initializer.dart';
-import 'package:cinema_app/features/auth/data/repositories/supabase_admin_access_repository_impl.dart';
 import 'package:cinema_app/features/auth/data/repositories/supabase_auth_repository_impl.dart';
 import 'package:cinema_app/features/auth/domain/failures/auth_failure.dart';
+import 'package:cinema_app/features/auth/domain/usecases/update_password.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
@@ -23,6 +24,14 @@ void main() {
     Supabase.instance.client.auth,
     passwordResetRedirectUrl: resetUrl,
   );
+
+  GetIt createLocator() {
+    final locator = GetIt.asNewInstance();
+    AppDependencies(locator)
+      ..registerBackend(Supabase.instance.client)
+      ..registerFeatures(launchUri: Uri.base);
+    return locator;
+  }
 
   Future<SupabaseAuthRepositoryImpl> reinit() async {
     await Supabase.instance.dispose();
@@ -46,7 +55,7 @@ void main() {
 
     repository = await reinit();
     expect(repository.currentUser?.email, 'user@cinema.local');
-    final cubit = AuthCubit(repository);
+    final cubit = createLocator()<AuthCubit>();
     expect(cubit.state.status, AuthStatus.authenticated);
     await cubit.close();
 
@@ -61,17 +70,10 @@ void main() {
     tester,
   ) async {
     await const SupabaseInitializer().initialize(config);
-    final client = Supabase.instance.client;
     final repository = createRepository();
     await repository.signOut();
     await tester.pumpWidget(
-      CinemaApp(
-        dependencies: AppDependencies(
-          authRepository: repository,
-          adminAccessRepository: SupabaseAdminAccessRepositoryImpl(client),
-        ),
-        initialLocation: '/watch/1',
-      ),
+      CinemaApp(locator: createLocator(), initialLocation: '/watch/1'),
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('login_page')), findsOneWidget);
@@ -107,10 +109,11 @@ void main() {
     const newPassword = 'user54321';
     await const SupabaseInitializer().initialize(config);
     final repository = createRepository();
+    final updatePassword = UpdatePassword(repository: repository);
     await repository.signOut();
     try {
       await repository.signIn(email: email, password: oldPassword);
-      await repository.updatePassword(password: newPassword);
+      await updatePassword(password: newPassword);
       expect(repository.currentUser, isNull);
 
       await expectLater(
@@ -123,7 +126,7 @@ void main() {
       await repository.signOut();
       try {
         await repository.signIn(email: email, password: newPassword);
-        await repository.updatePassword(password: oldPassword);
+        await updatePassword(password: oldPassword);
       } on AuthFailure {
         await repository.signIn(email: email, password: oldPassword);
         await repository.signOut();

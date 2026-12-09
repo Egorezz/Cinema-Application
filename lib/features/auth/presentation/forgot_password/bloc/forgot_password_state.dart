@@ -3,11 +3,16 @@ import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_form
 import 'package:equatable/equatable.dart';
 
 class ForgotPasswordState extends Equatable {
-  const ForgotPasswordState({this.status = AuthFormStatus.idle, this.failure});
+  const ForgotPasswordState({
+    this.status = AuthFormStatus.idle,
+    this.failure,
+    this.email,
+  });
 
   final AuthFormStatus status;
   final AuthFailure? failure;
+  final String? email;
 
   @override
-  List<Object?> get props => [status, failure];
+  List<Object?> get props => [status, failure, email];
 }
