@@ -57,13 +57,13 @@ Dependency direction: `presentation → domain ← data`.
 - A feature never imports another feature's `data/` or `presentation/`; share through `core/` or a domain interface.
 - Only `main.dart` and `app/` import `app/`.
 - `dart:html`, `dart:js`, `package:js` are forbidden — use `dart:js_interop` + `package:web`.
-- Blocs depend on repository interfaces injected via constructor; pages are thin.
+- Blocs depend on domain use cases (`domain/usecases/`) injected via constructor; use cases depend on repository interfaces; pages are thin.
 - Rules are enforced by `node ~/.claude/scripts/arch-check.js` (local hooks and the gate).
 
 ## Routing
 
 - `usePathUrlStrategy()` in `main.dart`: URLs look like `/about`, not `/#/about`.
-- All paths are constants in `lib/core/router/app_routes.dart` (`AppRoutes`); the router is built by `createRouter()` in `lib/app/router.dart`. Unknown paths render `NotFoundPage`.
+- All paths are constants in `lib/core/router/app_routes.dart` (`AppRoutes`); the router is built by `AppRouter` in `lib/app/app_router.dart`, whose route builders provide screen cubits from the get_it locator wired in `lib/app/di.dart`. Unknown paths render `NotFoundPage`.
 - Hosting must rewrite every path to `index.html` (SPA fallback), otherwise a direct URL or reload returns 404. Configured in card 0.6.
 - Filter and season state lives in query parameters; auth/admin guards are added via the router `redirect`.
 
