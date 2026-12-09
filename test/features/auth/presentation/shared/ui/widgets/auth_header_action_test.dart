@@ -1,0 +1,64 @@
+import 'dart:async';
+
+import 'package:cinema_app/app/app.dart';
+import 'package:cinema_app/app/di.dart';
+import 'package:cinema_app/core/l10n/auth_strings.dart';
+import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
+import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../../../../../helpers/fake_auth_repository.dart';
+
+class _MockAuthRepository extends Mock implements AuthRepository;
+
+void main() {
+  const user = AuthUser(id: 'u1', email: 'user@cinema.local');
+
+  late _MockAuthRepository repository;
+  late StreamController<AuthUser?> changes;
+
+  setUp(() {
+    repository = _MockAuthRepository();
+    changes = StreamController<AuthUser?>.broadcast();
+    when(() => repository.currentUser).thenReturn(null);
+    when(() => repository.authStateChanges()).thenAnswer((_) => changes.stream);
+    when(() => repository.signOut()).thenAnswer((_) async {});
+    when(() => repository.passwordRecoveryRequests())
+        .thenAnswer((_) => const Stream.empty());
+  });
+
+  tearDown(() => changes.close());
+
+  Future<void> pumpHome(WidgetTester tester) async {
+    await tester.pumpWidget(
+      CinemaApp(
+        key: UniqueKey(),
+        dependencies: AppDependencies(
+          authRepository: repository,
+          adminAccessRepository: FakeAdminAccessRepository(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('TC16: unauthenticated header opens login; authenticated shows '
+      'the email and signs out', (tester) async {
+    await pumpHome(tester);
+
+    await tester.tap(find.text(AuthStrings.loginButton));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('login_page')), findsOneWidget);
+
+    await pumpHome(tester);
+    changes.add(user);
+    await tester.pumpAndSettle();
+
+    expect(find.text('user@cinema.local'), findsOneWidget);
+    await tester.tap(find.text(AuthStrings.logoutButton));
+    await tester.pump();
+    verify(() => repository.signOut()).called(1);
+  });
+}
