@@ -153,7 +153,7 @@ npx supabase migration new <name>  # new migration
 - Known gap: invite, email change and reauthentication emails still use the default English templates.
 
 **Auth (client):**
-- `main()` initialises Supabase (`lib/core/supabase/supabase_init.dart`) before `runApp`. The app must be built with `--dart-define-from-file=env/dev.json` (or prod); with missing keys it fails fast with a `StateError` naming them (blank page + console error).
+- `AppBootstrap` / `AppInitializer` (`lib/app/`) initialise Supabase via `lib/core/supabase/supabase_initializer.dart` before `runApp`. The app must be built with `--dart-define-from-file=env/dev.json` (or prod); with missing keys it fails fast with a `StateError` naming them (startup error screen + console error).
 - The session is persisted by the SDK in browser `localStorage` (key `sb-<host>-auth-token`, e.g. `sb-127-auth-token` locally) and restored before `runApp`, so a page reload keeps the user signed in.
 - App-wide session state: `AuthCubit` at the app root (`lib/features/auth/presentation/cubit/`), fed by `AuthRepository.authStateChanges()`. Supabase auth errors are mapped to typed `AuthFailure`s with Russian messages in `lib/features/auth/data/mappers/`.
 - Auth uses the PKCE flow (SDK default on web): open the email-confirmation link in the same browser where sign-up started.

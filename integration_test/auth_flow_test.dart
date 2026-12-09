@@ -1,7 +1,7 @@
 import 'package:cinema_app/app/app.dart';
 import 'package:cinema_app/app/di.dart';
 import 'package:cinema_app/core/config/env_config.dart';
-import 'package:cinema_app/core/supabase/supabase_init.dart';
+import 'package:cinema_app/core/supabase/supabase_initializer.dart';
 import 'package:cinema_app/features/auth/data/repositories/supabase_admin_access_repository_impl.dart';
 import 'package:cinema_app/features/auth/data/repositories/supabase_auth_repository_impl.dart';
 import 'package:cinema_app/features/auth/domain/failures/auth_failure.dart';
@@ -26,7 +26,7 @@ void main() {
 
   Future<SupabaseAuthRepositoryImpl> reinit() async {
     await Supabase.instance.dispose();
-    await initSupabase(config);
+    await const SupabaseInitializer().initialize(config);
     return createRepository();
   }
 
@@ -38,7 +38,7 @@ void main() {
   }
 
   testWidgets('TC24: session survives SDK re-init (page reload)', (_) async {
-    await initSupabase(config);
+    await const SupabaseInitializer().initialize(config);
     var repository = createRepository();
     await repository.signOut();
 
@@ -60,7 +60,7 @@ void main() {
   testWidgets('TC11: guest opens /watch/1, logs in, returns, logs out', (
     tester,
   ) async {
-    await initSupabase(config);
+    await const SupabaseInitializer().initialize(config);
     final client = Supabase.instance.client;
     final repository = createRepository();
     await repository.signOut();
@@ -105,7 +105,7 @@ void main() {
     const email = 'user@cinema.local';
     const oldPassword = 'user12345';
     const newPassword = 'user54321';
-    await initSupabase(config);
+    await const SupabaseInitializer().initialize(config);
     final repository = createRepository();
     await repository.signOut();
     try {
