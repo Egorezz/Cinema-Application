@@ -93,10 +93,18 @@ class FakeUserRoleRepository implements UserRoleRepository {
   Exception? error;
   Completer<UserRole>? pending;
   int calls = 0;
+  final _queued = <Completer<UserRole>>[];
+
+  Completer<UserRole> holdNext() {
+    final hold = Completer<UserRole>();
+    _queued.add(hold);
+    return hold;
+  }
 
   @override
   Future<UserRole> currentRole() async {
     calls++;
+    if (_queued.isNotEmpty) return await _queued.removeAt(0).future;
     final hold = pending;
     if (hold != null) return await hold.future;
     final failure = error;

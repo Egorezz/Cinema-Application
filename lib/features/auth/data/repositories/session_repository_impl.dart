@@ -23,6 +23,7 @@ class SessionRepositoryImpl implements SessionRepository {
   UserSession _current = const UserSession.guest();
   int _generation = 0;
   AuthUser? _pendingUser;
+  Completer<void>? _settling;
   String? _recoveringUserId;
   bool _restoreStarted = false;
   bool _disposed = false;
@@ -41,20 +42,13 @@ class SessionRepositoryImpl implements SessionRepository {
       _onRecovery,
       onError: _addError,
     );
-    final user = _authRepository.currentUser;
-    if (user != null) {
-      final access = await _resolveUserAccess();
-      if (_disposed) return;
-      _current = UserSession.signedIn(
-        user,
-        access: access,
-        recoveringPassword: user.id == _recoveringUserId,
-      );
-    }
     _authSubscription = _authRepository.authStateChanges().listen(
       (user) => unawaited(_onUserGuarded(user)),
       onError: _addError,
     );
+    unawaited(_onUserGuarded(_authRepository.currentUser));
+    final settling = _settling;
+    if (settling != null) await settling.future;
   }
 
   @override
@@ -69,15 +63,19 @@ class SessionRepositoryImpl implements SessionRepository {
   Future<void> dispose() async {
     _disposed = true;
     _generation++;
+    _clearPending();
     await _authSubscription?.cancel();
     await _recoverySubscription?.cancel();
     await _controller.close();
   }
 
   Future<void> _onUserGuarded(AuthUser? user) async {
+    final handling = _onUser(user);
+    final generation = _generation;
     try {
-      await _onUser(user);
+      await handling;
     } on Object catch (error, stackTrace) {
+      if (generation == _generation) _clearPending();
       _addError(error, stackTrace);
     }
   }
@@ -85,7 +83,7 @@ class SessionRepositoryImpl implements SessionRepository {
   Future<void> _onUser(AuthUser? user) async {
     if (user == null) {
       _generation++;
-      _pendingUser = null;
+      _clearPending();
       _clearRecovery();
       _set(const UserSession.guest());
       return;
@@ -96,7 +94,7 @@ class SessionRepositoryImpl implements SessionRepository {
     }
     if (user.id == _current.user?.id) {
       _generation++;
-      _pendingUser = null;
+      _clearPending();
       _set(
         UserSession.signedIn(
           user,
@@ -108,11 +106,12 @@ class SessionRepositoryImpl implements SessionRepository {
     }
     final generation = ++_generation;
     _pendingUser = user;
+    _settling ??= Completer<void>();
     if (_current.isSignedIn) _set(const UserSession.guest());
     final access = await _resolveUserAccess();
     if (generation != _generation) return;
     final latest = _pendingUser;
-    _pendingUser = null;
+    _clearPending();
     if (latest == null) return;
     if (latest.id != _recoveringUserId) _clearRecovery();
     _set(
@@ -139,6 +138,13 @@ class SessionRepositoryImpl implements SessionRepository {
   }
 
   void _clearRecovery() => _recoveringUserId = null;
+
+  void _clearPending() {
+    _pendingUser = null;
+    final settling = _settling;
+    _settling = null;
+    if (settling != null && !settling.isCompleted) settling.complete();
+  }
 
   void _set(UserSession session) {
     if (_disposed || session == _current) return;

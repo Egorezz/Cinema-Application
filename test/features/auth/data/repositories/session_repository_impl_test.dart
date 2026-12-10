@@ -23,7 +23,7 @@ void main() {
   late SessionRepositoryImpl repository;
   late List<UserSession> emitted;
 
-  Future<void> start({AuthUser? user, UserRole role = UserRole.user}) async {
+  void create({AuthUser? user, UserRole role = UserRole.user}) {
     auth = FakeAuthRepository(user: user);
     roles = FakeUserRoleRepository(role: role);
     repository = SessionRepositoryImpl(
@@ -37,7 +37,13 @@ void main() {
     emitted = [];
     repository.changes().listen(emitted.add, onError: (Object _) {});
     addTearDown(repository.dispose);
+  }
+
+  Future<void> start({AuthUser? user, UserRole role = UserRole.user}) async {
+    create(user: user, role: role);
     await repository.restore();
+    await pumpEventQueue();
+    emitted.clear();
   }
 
   Completer<UserRole> holdRoleFetch() {
@@ -45,6 +51,60 @@ void main() {
     roles.pending = pending;
     return pending;
   }
+
+  Completer<UserRole> holdNextRoleFetch() => roles.holdNext();
+
+  test('TC120: regression — a user switch during the restore fetch '
+      'publishes only the latest user', () async {
+    create(user: a, role: UserRole.admin);
+    final forA = holdNextRoleFetch();
+    final forB = holdNextRoleFetch();
+
+    final restoring = repository.restore();
+    await pumpEventQueue();
+    auth.emit(b);
+    await pumpEventQueue();
+    forB.complete(UserRole.user);
+    await restoring;
+
+    expect(forA.isCompleted, isFalse);
+    expect(repository.current, const UserSession.signedIn(b, access: none));
+
+    forA.complete(UserRole.admin);
+    await pumpEventQueue();
+
+    expect(emitted, [const UserSession.signedIn(b, access: none)]);
+    expect(repository.current, const UserSession.signedIn(b, access: none));
+  });
+
+  group('TC121: restore settles on sign-out and on a failing role fetch', () {
+    test('(a) sign-out while the start fetch is pending', () async {
+      create(user: a, role: UserRole.admin);
+      final forA = holdNextRoleFetch();
+
+      final restoring = repository.restore();
+      await pumpEventQueue();
+      auth.emit(null);
+      await restoring;
+
+      expect(repository.current, guest);
+
+      forA.complete(UserRole.admin);
+      await pumpEventQueue();
+
+      expect(emitted.where((session) => session.user == a), isEmpty);
+      expect(repository.current, guest);
+    });
+
+    test('(b) a throwing role repository does not hang restore', () async {
+      create(user: a);
+      roles.error = Exception('role fetch failed');
+
+      await repository.restore();
+
+      expect(repository.current, const UserSession.signedIn(a, access: none));
+    });
+  });
 
   test('TC72: restore loads the user with access once; a replay of the same '
       'user emits nothing and does not fetch again', () async {
