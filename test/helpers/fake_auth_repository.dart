@@ -53,8 +53,21 @@ class FakeAuthRepository implements AuthRepository {
     return user;
   }
 
+  int signOutCalls = 0;
+  bool throwOnSignOut = false;
+  Completer<void>? _signOutHold;
+
+  Completer<void> holdSignOut() => _signOutHold = Completer<void>();
+
   @override
-  Future<void> signOut() async => emit(null);
+  Future<void> signOut() async {
+    signOutCalls++;
+    final hold = _signOutHold;
+    _signOutHold = null;
+    if (hold != null) await hold.future;
+    if (throwOnSignOut) throw StateError('sign-out failed');
+    emit(null);
+  }
 
   void emitRecovery([AuthUser? user]) {
     final recovering = user ?? _currentUser;
