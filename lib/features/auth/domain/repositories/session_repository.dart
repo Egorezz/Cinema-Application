@@ -5,7 +5,17 @@ abstract interface class SessionRepository {
 
   Stream<UserSession> changes();
 
+  Stream<void> recoveryMovedAway();
+
+  bool get recoveryMovedAwayPending;
+
+  void acknowledgeRecoveryMovedAway();
+
   Future<void> restore();
 
   void finishPasswordRecovery();
+
+  Future<void> cancelPasswordRecovery();
+
+  Future<void> markSignedInHere();
 }

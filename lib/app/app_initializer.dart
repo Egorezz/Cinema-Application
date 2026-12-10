@@ -23,9 +23,11 @@ class AppInitializer {
     const config = EnvConfig.fromEnvironment();
     config.debugWarnIfIncomplete();
     final launchUri = Uri.base;
-    await _supabase.initialize(config);
     final locator = GetIt.asNewInstance();
-    final dependencies = AppDependencies(locator)
+    final dependencies = AppDependencies(locator)..registerPlatform();
+    await dependencies.claimRecoveryLaunch(launchUri: launchUri);
+    await _supabase.initialize(config);
+    dependencies
       ..registerBackend(Supabase.instance.client)
       ..registerFeatures(launchUri: launchUri);
     await dependencies.start();

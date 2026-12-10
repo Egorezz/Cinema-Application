@@ -70,15 +70,16 @@ class SupabaseAuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Stream<AuthUser> passwordRecoveryRequests() => _auth.onAuthStateChange.expand(
-    (state) {
-      final user = state.session?.user;
-      return [
-        if (state.event == sb.AuthChangeEvent.passwordRecovery && user != null)
-          user.toEntity(),
-      ];
-    },
-  );
+  Stream<AuthUser> passwordRecoveryRequests() =>
+      _auth.onAuthStateChange.expand((state) {
+        final user = state.session?.user;
+        return [
+          if (state.event == sb.AuthChangeEvent.passwordRecovery &&
+              !state.fromBroadcast &&
+              user != null)
+            user.toEntity(),
+        ];
+      });
 
   @override
   Future<void> sendPasswordReset({

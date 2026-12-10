@@ -27,6 +27,7 @@ void main() {
     bool isAdmin = false,
     Uri? launchUri,
     String? recoveringUserId,
+    String? foreignRecoveringUserId,
   }) async {
     tester.view
       ..physicalSize = const Size(800, 1000)
@@ -41,6 +42,7 @@ void main() {
           isAdmin: isAdmin,
           launchUri: launchUri,
           recoveringUserId: recoveringUserId,
+          foreignRecoveringUserId: foreignRecoveringUserId,
         ).create(),
         initialLocation: location,
       ),
@@ -319,5 +321,19 @@ void main() {
 
     expect(find.byKey(const Key('home_page')), findsOneWidget);
     expect(currentLocation(tester), AppRoutes.home);
+  });
+
+  testWidgets('TC141: a recovery in another tab leaves this tab a guest that '
+      'is sent to login, never to /reset-password', (tester) async {
+    await pumpAt(
+      tester,
+      AppRoutes.profile,
+      repository: FakeAuthRepository(user: user),
+      foreignRecoveringUserId: user.id,
+    );
+
+    expect(find.byKey(const Key('login_page')), findsOneWidget);
+    expect(routerOf(tester).state.uri.path, AppRoutes.login);
+    expect(routerOf(tester).state.uri.queryParameters['from'], '/profile');
   });
 }

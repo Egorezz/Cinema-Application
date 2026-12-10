@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cinema_app/core/utils/clock.dart';
 import 'package:cinema_app/features/auth/data/repositories/session_repository_impl.dart';
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
+import 'package:cinema_app/features/auth/domain/entities/recovery_launch.dart';
 import 'package:cinema_app/features/auth/domain/entities/recovery_marker.dart';
 import 'package:cinema_app/features/auth/domain/entities/user_access.dart';
 import 'package:cinema_app/features/auth/domain/entities/user_role.dart';
@@ -23,8 +24,12 @@ void main() {
   const guest = UserSession.guest();
 
   final now = DateTime.utc(2026, 12, 10, 12);
-  final markerA = RecoveryMarker(userId: 'a', startedAt: now);
-  final markerB = RecoveryMarker(userId: 'b', startedAt: now);
+  final markerA = RecoveryMarker(userId: 'a', tabId: 'tab-1', startedAt: now);
+  final markerB = RecoveryMarker(userId: 'b', tabId: 'tab-1', startedAt: now);
+  final foreignA = RecoveryMarker(userId: 'a', tabId: 'tab-2', startedAt: now);
+  final foreignB = RecoveryMarker(userId: 'b', tabId: 'tab-2', startedAt: now);
+  final foreignPending = RecoveryMarker(tabId: 'tab-2', startedAt: now);
+  final ownPending = RecoveryMarker(tabId: 'tab-1', startedAt: now);
 
   late FakeAuthRepository auth;
   late FakeUserRoleRepository roles;
@@ -33,24 +38,35 @@ void main() {
   late SessionRepositoryImpl repository;
   late List<UserSession> emitted;
 
-  RecoveryMarker markerOfA({required Duration age}) =>
-      RecoveryMarker(userId: 'a', startedAt: now.subtract(age));
+  RecoveryMarker markerOfA({required Duration age, bool kept = false}) =>
+      RecoveryMarker(
+        userId: 'a',
+        tabId: 'tab-1',
+        startedAt: now.subtract(age),
+        kept: kept,
+      );
 
   void create({
     AuthUser? user,
     UserRole role = UserRole.user,
     RecoveryMarker? stored,
+    String? shownUserId,
   }) {
     auth = FakeAuthRepository(user: user);
     roles = FakeUserRoleRepository(role: role);
-    marker = FakeRecoveryMarkerRepository(initial: stored);
+    marker = FakeRecoveryMarkerRepository(
+      initial: stored,
+      initialShownUserId: shownUserId,
+    );
     clock = FixedClock(now);
     repository = SessionRepositoryImpl(
       authRepository: auth,
       resolveUserAccess: ResolveUserAccess(repository: roles),
       watchPasswordRecovery: WatchPasswordRecovery(
         repository: auth,
-        launchUri: Uri.parse('http://localhost:3000/reset-password?code=x'),
+        launch: RecoveryLaunch(
+          Uri.parse('http://localhost:3000/reset-password?code=x'),
+        ),
       ),
       recoveryMarker: marker,
       clock: clock,
@@ -64,8 +80,9 @@ void main() {
     AuthUser? user,
     UserRole role = UserRole.user,
     RecoveryMarker? stored,
+    String? shownUserId,
   }) async {
-    create(user: user, role: role, stored: stored);
+    create(user: user, role: role, stored: stored, shownUserId: shownUserId);
     await repository.restore();
     await pumpEventQueue();
     emitted.clear();
@@ -78,6 +95,25 @@ void main() {
   }
 
   Completer<UserRole> holdNextRoleFetch() => roles.holdNext();
+
+  Future<void> startLaunching({
+    required RecoveryMarker stored,
+    void Function()? beforeRecovery,
+    bool recovers = true,
+  }) async {
+    create(user: a, stored: stored);
+    final fetch = holdNextRoleFetch();
+    final restoring = repository.restore();
+    await pumpEventQueue();
+    beforeRecovery?.call();
+    await pumpEventQueue();
+    if (recovers) auth.emitRecovery(a);
+    await pumpEventQueue();
+    fetch.complete(UserRole.user);
+    await restoring;
+    await pumpEventQueue();
+    emitted.clear();
+  }
 
   test('TC120: regression — a user switch during the restore fetch '
       'publishes only the latest user', () async {
@@ -260,7 +296,7 @@ void main() {
       resolveUserAccess: ResolveUserAccess(repository: roles),
       watchPasswordRecovery: WatchPasswordRecovery(
         repository: auth,
-        launchUri: Uri.parse('http://localhost:3000/'),
+        launch: RecoveryLaunch(Uri.parse('http://localhost:3000/')),
       ),
       recoveryMarker: FakeRecoveryMarkerRepository(),
       clock: const Clock(),
@@ -289,7 +325,9 @@ void main() {
       resolveUserAccess: ResolveUserAccess(repository: roles),
       watchPasswordRecovery: WatchPasswordRecovery(
         repository: auth,
-        launchUri: Uri.parse('http://localhost:3000/reset-password?code=x'),
+        launch: RecoveryLaunch(
+          Uri.parse('http://localhost:3000/reset-password?code=x'),
+        ),
       ),
       recoveryMarker: FakeRecoveryMarkerRepository(),
       clock: const Clock(),
@@ -506,7 +544,7 @@ void main() {
     });
 
     test('(h) a read error with stored A and user A starts without recovery '
-        'and cleans the marker up', () async {
+        'and leaves the stored marker untouched', () async {
       final errors = <Object>[];
       create(user: a, stored: markerA);
       marker.throwOnRead = true;
@@ -516,12 +554,13 @@ void main() {
       await pumpEventQueue();
 
       expect(repository.current, const UserSession.signedIn(a, access: none));
-      expect(marker.stored, isNull);
+      expect(marker.stored, markerA);
+      expect(marker.writes, 0);
       expect(errors, isEmpty);
     });
 
     test(
-      '(i) a read error with stored A on a guest start writes once',
+      '(i) a read error with stored A on a guest start writes nothing',
       () async {
         create(stored: markerA);
         marker.throwOnRead = true;
@@ -529,8 +568,8 @@ void main() {
         await repository.restore();
 
         expect(repository.current, guest);
-        expect(marker.stored, isNull);
-        expect(marker.writes, 1);
+        expect(marker.stored, markerA);
+        expect(marker.writes, 0);
       },
     );
   });
@@ -770,7 +809,11 @@ void main() {
     clock.current = later;
     auth.emitRecovery();
     await pumpEventQueue();
-    final restarted = RecoveryMarker(userId: 'a', startedAt: later);
+    final restarted = RecoveryMarker(
+      userId: 'a',
+      tabId: 'tab-1',
+      startedAt: later,
+    );
     expect(marker.stored, restarted);
 
     create(user: a, stored: restarted);
@@ -780,5 +823,341 @@ void main() {
     expect(repository.current.recoveringPassword, isTrue);
     expect(marker.stored, restarted);
     expect(marker.writes, 0);
+  });
+
+  const sessionA = UserSession.signedIn(a, access: none);
+
+  group('TC127: restore with a recovery marker of this or another tab', () {
+    test('(a) own marker A + user A -> recovering', () async {
+      await start(user: a, stored: markerA);
+
+      expect(
+        repository.current,
+        const UserSession.signedIn(a, access: none, recoveringPassword: true),
+      );
+    });
+
+    test('(b) foreign marker A + user A, not shown -> masked guest, no '
+        'sign-out, no write', () async {
+      await start(user: a, stored: foreignA);
+
+      expect(repository.current, guest);
+      expect(auth.signOutCalls, 0);
+      expect(marker.writes, 0);
+    });
+
+    test('(c) an expired foreign marker masks too and never signs '
+        'out', () async {
+      final expired = RecoveryMarker(
+        userId: 'a',
+        tabId: 'tab-2',
+        startedAt: now.subtract(const Duration(minutes: 6)),
+      );
+
+      await start(user: a, stored: expired);
+
+      expect(repository.current, guest);
+      expect(auth.signOutCalls, 0);
+    });
+
+    test('(d) a tab that showed A keeps A and marks the marker '
+        'kept', () async {
+      await start(user: a, stored: foreignA, shownUserId: 'a');
+
+      expect(repository.current, sessionA);
+      expect(marker.stored, foreignA.copyWith(kept: true));
+    });
+  });
+
+  test('TC128: regression — a guest tab never publishes the user of a '
+      'recovery that started in another tab', () async {
+    await start();
+
+    marker.emitChange(foreignPending);
+    await pumpEventQueue();
+    auth.emit(a);
+    await pumpEventQueue();
+
+    expect(emitted.where((session) => session.isSignedIn), isEmpty);
+    expect(repository.current, guest);
+  });
+
+  group('TC129: a shown user stays when a foreign marker appears', () {
+    test('(a) marker for the shown user -> no emission, kept', () async {
+      await start(user: a);
+
+      marker.emitChange(foreignA);
+      await pumpEventQueue();
+
+      expect(emitted, isEmpty);
+      expect(repository.current, sessionA);
+      expect(marker.stored, foreignA.copyWith(kept: true));
+    });
+
+    test('(b) marker for another user -> no emission, no write', () async {
+      await start(user: a);
+
+      marker.emitChange(foreignB);
+      await pumpEventQueue();
+
+      expect(emitted, isEmpty);
+      expect(marker.writes, 0);
+    });
+  });
+
+  test('TC130: sign-in in a masked tab shows the user, also after a '
+      'reload', () async {
+    await start(user: a, stored: foreignA);
+
+    await repository.markSignedInHere();
+    await pumpEventQueue();
+
+    expect(emitted, [sessionA]);
+    expect(marker.shownUserId, 'a');
+    final kept = foreignA.copyWith(kept: true);
+    expect(marker.stored, kept);
+
+    await start(user: a, stored: kept, shownUserId: 'a');
+
+    expect(repository.current, sessionA);
+  });
+
+  test('TC131: the mask is sticky until the auth user changes', () async {
+    await start(user: a, stored: foreignA);
+
+    marker.emitChange(null);
+    await pumpEventQueue();
+    expect(emitted, isEmpty);
+
+    auth.emit(null);
+    await pumpEventQueue();
+    expect(repository.current, guest);
+
+    auth.emit(a);
+    await pumpEventQueue();
+    expect(repository.current, sessionA);
+  });
+
+  test('TC132: the newest link wins — the old owner becomes a masked guest '
+      'without writing', () async {
+    await start(user: a);
+    final moved = <void>[];
+    repository.recoveryMovedAway().listen(moved.add);
+    auth.emitRecovery();
+    await pumpEventQueue();
+    expect(marker.stored, markerA);
+    final writes = marker.writes;
+
+    marker.emitChange(
+      RecoveryMarker(userId: 'a', tabId: 'tab-3', startedAt: now),
+    );
+    await pumpEventQueue();
+
+    expect(emitted.last, guest);
+    expect(repository.current, guest);
+    expect(moved, hasLength(1));
+    expect(marker.writes, writes);
+
+    repository.finishPasswordRecovery();
+    auth.emit(null);
+    await pumpEventQueue();
+
+    expect(marker.writes, writes);
+  });
+
+  group('TC133: cancel signs out only when no tab keeps the user', () {
+    test('(a) not kept -> sign-out', () async {
+      await start(user: a);
+      auth.emitRecovery();
+      await pumpEventQueue();
+
+      await repository.cancelPasswordRecovery();
+
+      expect(auth.signOutCalls, 1);
+    });
+
+    test('(b) kept by another tab -> phase ends without sign-out', () async {
+      await start(user: a);
+      auth.emitRecovery();
+      await pumpEventQueue();
+      marker.emitChange(markerA.copyWith(kept: true));
+      await pumpEventQueue();
+
+      await repository.cancelPasswordRecovery();
+      await pumpEventQueue();
+
+      expect(auth.signOutCalls, 0);
+      expect(repository.current, sessionA);
+      expect(marker.stored, isNull);
+    });
+  });
+
+  group('TC146: regression — kept survives the pending-to-full hand-off', () {
+    test('(a) kept stored on the pending marker before restore', () async {
+      await startLaunching(stored: ownPending.copyWith(kept: true));
+
+      expect(marker.stored, markerA.copyWith(kept: true));
+
+      await repository.cancelPasswordRecovery();
+
+      expect(auth.signOutCalls, 0);
+    });
+
+    test('(b) kept arriving as a change before the recovery event', () async {
+      await startLaunching(
+        stored: ownPending,
+        beforeRecovery: () =>
+            marker.emitChange(ownPending.copyWith(kept: true)),
+      );
+
+      await repository.cancelPasswordRecovery();
+
+      expect(auth.signOutCalls, 0);
+    });
+  });
+
+  test('TC134: an expired own kept marker ends the phase without '
+      'sign-out', () async {
+    await start(
+      user: a,
+      stored: markerOfA(age: const Duration(minutes: 6), kept: true),
+    );
+
+    expect(auth.signOutCalls, 0);
+    expect(marker.stored, isNull);
+    expect(repository.current, sessionA);
+  });
+
+  group('TC151: a link that fails does not take the recovery over', () {
+    test('(a) the owner ignores a foreign pending marker', () async {
+      await start(user: a);
+      auth.emitRecovery();
+      await pumpEventQueue();
+      final movedAway = <void>[];
+      repository.recoveryMovedAway().listen(movedAway.add);
+      final writes = marker.writes;
+
+      marker.emitChange(foreignPending);
+      await pumpEventQueue();
+
+      expect(movedAway, isEmpty);
+      expect(repository.recoveryMovedAwayPending, isFalse);
+      expect(
+        repository.current,
+        const UserSession.signedIn(a, access: none, recoveringPassword: true),
+      );
+      expect(marker.writes, writes);
+
+      marker.emitChange(null);
+      await pumpEventQueue();
+
+      expect(marker.stored, markerA);
+    });
+
+    test('(b) the launching tab clears its pending marker when no recovery '
+        'event came, without sign-out', () async {
+      await startLaunching(stored: ownPending, recovers: false);
+
+      expect(marker.stored, isNull);
+      expect(auth.signOutCalls, 0);
+      expect(repository.current, sessionA);
+    });
+  });
+
+  group('TC135: the pending marker of this tab', () {
+    test('(a) a recovery event fills in the user', () async {
+      await start(user: a, stored: ownPending);
+
+      auth.emitRecovery(a);
+      await pumpEventQueue();
+
+      expect(marker.stored, markerA);
+    });
+
+    test('(b) no auth user after restore clears it', () async {
+      await start(stored: ownPending);
+
+      expect(marker.stored, isNull);
+    });
+
+    test('(c) the owner re-writes a cleared marker', () async {
+      await start(user: a);
+      auth.emitRecovery();
+      await pumpEventQueue();
+
+      marker.emitChange(null);
+      await pumpEventQueue();
+
+      expect(marker.stored, markerA);
+    });
+  });
+
+  group('TC136: stale foreign markers are cleared on start', () {
+    test('(a) no user -> cleared', () async {
+      await start(stored: foreignA);
+
+      expect(marker.stored, isNull);
+    });
+
+    test('(b) another user -> cleared', () async {
+      await start(user: b, stored: foreignA);
+
+      expect(marker.stored, isNull);
+    });
+
+    test('(c) a pending marker stays and masks', () async {
+      await start(user: a, stored: foreignPending);
+
+      expect(marker.stored, foreignPending);
+      expect(repository.current, guest);
+    });
+  });
+
+  test('TC137: a marker change during the held read wins over the read '
+      'result', () async {
+    create(user: a);
+    final read = marker.holdRead();
+
+    final restoring = repository.restore();
+    await pumpEventQueue();
+    marker.emitChange(foreignA);
+    await pumpEventQueue();
+    marker.stored = null;
+    read.complete();
+    await restoring;
+
+    expect(repository.current, guest);
+  });
+
+  group('TC145: a non-owner never erases a foreign marker', () {
+    test('(a) read error with a stored foreign marker', () async {
+      create(user: a, stored: foreignA);
+      marker.throwOnRead = true;
+
+      await repository.restore();
+      await pumpEventQueue();
+
+      expect(marker.stored, foreignA);
+      expect(marker.writes, 0);
+    });
+
+    test('(b) sign-out at runtime keeps the foreign marker', () async {
+      await start(user: a, stored: foreignA);
+
+      auth.emit(null);
+      await pumpEventQueue();
+
+      expect(marker.stored, foreignA);
+      expect(marker.writes, 0);
+    });
+
+    test('(c) a failing shown-user read does not throw', () async {
+      create(user: a, stored: foreignA);
+      marker.throwOnShownRead = true;
+
+      await expectLater(repository.restore(), completes);
+
+      expect(repository.current, guest);
+    });
   });
 }
