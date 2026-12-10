@@ -26,6 +26,7 @@ void main() {
     FakeUserRoleRepository? roles,
     bool isAdmin = false,
     Uri? launchUri,
+    String? recoveringUserId,
   }) async {
     tester.view
       ..physicalSize = const Size(800, 1000)
@@ -39,6 +40,7 @@ void main() {
           roleRepository: roles,
           isAdmin: isAdmin,
           launchUri: launchUri,
+          recoveringUserId: recoveringUserId,
         ).create(),
         initialLocation: location,
       ),
@@ -268,6 +270,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('coming_soon_profile')), findsOneWidget);
+  });
+
+  testWidgets('TC115: regression — a reload during recovery lands on the '
+      'reset-password form', (tester) async {
+    await pumpAt(
+      tester,
+      AppRoutes.profile,
+      repository: FakeAuthRepository(user: user),
+      recoveringUserId: user.id,
+    );
+
+    expect(currentLocation(tester), AppRoutes.resetPassword);
+    expect(find.byKey(const Key('reset_password_new')), findsOneWidget);
+    expect(find.byKey(const Key('reset_password_invalid')), findsNothing);
   });
 
   testWidgets('TC104: sign-out during recovery ends the phase', (tester) async {

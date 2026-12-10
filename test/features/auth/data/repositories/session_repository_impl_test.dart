@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:cinema_app/core/utils/clock.dart';
 import 'package:cinema_app/features/auth/data/repositories/session_repository_impl.dart';
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
+import 'package:cinema_app/features/auth/domain/entities/recovery_marker.dart';
 import 'package:cinema_app/features/auth/domain/entities/user_access.dart';
 import 'package:cinema_app/features/auth/domain/entities/user_role.dart';
 import 'package:cinema_app/features/auth/domain/entities/user_session.dart';
@@ -10,6 +12,8 @@ import 'package:cinema_app/features/auth/domain/usecases/watch_password_recovery
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/fake_auth_repository.dart';
+import '../../../../helpers/fake_recovery_marker_repository.dart';
+import '../../../../helpers/fixed_clock.dart';
 
 void main() {
   const a = AuthUser(id: 'a', email: 'a@cinema.local');
@@ -18,14 +22,29 @@ void main() {
   const none = UserAccess.none();
   const guest = UserSession.guest();
 
+  final now = DateTime.utc(2026, 12, 10, 12);
+  final markerA = RecoveryMarker(userId: 'a', startedAt: now);
+  final markerB = RecoveryMarker(userId: 'b', startedAt: now);
+
   late FakeAuthRepository auth;
   late FakeUserRoleRepository roles;
+  late FakeRecoveryMarkerRepository marker;
+  late FixedClock clock;
   late SessionRepositoryImpl repository;
   late List<UserSession> emitted;
 
-  Future<void> start({AuthUser? user, UserRole role = UserRole.user}) async {
+  RecoveryMarker markerOfA({required Duration age}) =>
+      RecoveryMarker(userId: 'a', startedAt: now.subtract(age));
+
+  void create({
+    AuthUser? user,
+    UserRole role = UserRole.user,
+    RecoveryMarker? stored,
+  }) {
     auth = FakeAuthRepository(user: user);
     roles = FakeUserRoleRepository(role: role);
+    marker = FakeRecoveryMarkerRepository(initial: stored);
+    clock = FixedClock(now);
     repository = SessionRepositoryImpl(
       authRepository: auth,
       resolveUserAccess: ResolveUserAccess(repository: roles),
@@ -33,11 +52,23 @@ void main() {
         repository: auth,
         launchUri: Uri.parse('http://localhost:3000/reset-password?code=x'),
       ),
+      recoveryMarker: marker,
+      clock: clock,
     );
     emitted = [];
     repository.changes().listen(emitted.add, onError: (Object _) {});
     addTearDown(repository.dispose);
+  }
+
+  Future<void> start({
+    AuthUser? user,
+    UserRole role = UserRole.user,
+    RecoveryMarker? stored,
+  }) async {
+    create(user: user, role: role, stored: stored);
     await repository.restore();
+    await pumpEventQueue();
+    emitted.clear();
   }
 
   Completer<UserRole> holdRoleFetch() {
@@ -45,6 +76,60 @@ void main() {
     roles.pending = pending;
     return pending;
   }
+
+  Completer<UserRole> holdNextRoleFetch() => roles.holdNext();
+
+  test('TC120: regression — a user switch during the restore fetch '
+      'publishes only the latest user', () async {
+    create(user: a, role: UserRole.admin);
+    final forA = holdNextRoleFetch();
+    final forB = holdNextRoleFetch();
+
+    final restoring = repository.restore();
+    await pumpEventQueue();
+    auth.emit(b);
+    await pumpEventQueue();
+    forB.complete(UserRole.user);
+    await restoring;
+
+    expect(forA.isCompleted, isFalse);
+    expect(repository.current, const UserSession.signedIn(b, access: none));
+
+    forA.complete(UserRole.admin);
+    await pumpEventQueue();
+
+    expect(emitted, [const UserSession.signedIn(b, access: none)]);
+    expect(repository.current, const UserSession.signedIn(b, access: none));
+  });
+
+  group('TC121: restore settles on sign-out and on a failing role fetch', () {
+    test('(a) sign-out while the start fetch is pending', () async {
+      create(user: a, role: UserRole.admin);
+      final forA = holdNextRoleFetch();
+
+      final restoring = repository.restore();
+      await pumpEventQueue();
+      auth.emit(null);
+      await restoring;
+
+      expect(repository.current, guest);
+
+      forA.complete(UserRole.admin);
+      await pumpEventQueue();
+
+      expect(emitted.where((session) => session.user == a), isEmpty);
+      expect(repository.current, guest);
+    });
+
+    test('(b) a throwing role repository does not hang restore', () async {
+      create(user: a);
+      roles.error = Exception('role fetch failed');
+
+      await repository.restore();
+
+      expect(repository.current, const UserSession.signedIn(a, access: none));
+    });
+  });
 
   test('TC72: restore loads the user with access once; a replay of the same '
       'user emits nothing and does not fetch again', () async {
@@ -177,6 +262,8 @@ void main() {
         repository: auth,
         launchUri: Uri.parse('http://localhost:3000/'),
       ),
+      recoveryMarker: FakeRecoveryMarkerRepository(),
+      clock: const Clock(),
     );
     emitted = [];
     repository.changes().listen(emitted.add);
@@ -204,6 +291,8 @@ void main() {
         repository: auth,
         launchUri: Uri.parse('http://localhost:3000/reset-password?code=x'),
       ),
+      recoveryMarker: FakeRecoveryMarkerRepository(),
+      clock: const Clock(),
     );
     addTearDown(repository.dispose);
 
@@ -346,5 +435,350 @@ void main() {
     repository.finishPasswordRecovery();
     await pumpEventQueue();
     expect(emitted, hasLength(2));
+  });
+
+  group('TC110: the recovery marker restores and ends the phase', () {
+    const recoveringA = UserSession.signedIn(
+      a,
+      access: none,
+      recoveringPassword: true,
+    );
+
+    test('(a) marker A, restored user A -> recovering, no write', () async {
+      await start(user: a, stored: markerA);
+
+      expect(repository.current, recoveringA);
+      expect(marker.writes, 0);
+    });
+
+    test(
+      '(b) marker A, restored user B -> not recovering, marker cleared',
+      () async {
+        await start(user: b, stored: markerA);
+
+        expect(repository.current, const UserSession.signedIn(b, access: none));
+        expect(marker.stored, isNull);
+      },
+    );
+
+    test('(c) marker A, no restored user -> guest, marker cleared', () async {
+      await start(stored: markerA);
+
+      expect(repository.current, guest);
+      expect(marker.stored, isNull);
+    });
+
+    test('(d) a recovery event saves the marker, finish clears it', () async {
+      await start(user: a);
+
+      auth.emitRecovery();
+      await pumpEventQueue();
+      expect(marker.stored, markerA);
+
+      repository.finishPasswordRecovery();
+      await pumpEventQueue();
+      expect(marker.stored, isNull);
+    });
+
+    test('(e) sign-out clears the marker', () async {
+      await start(user: a, stored: markerA);
+
+      auth.emit(null);
+      await pumpEventQueue();
+
+      expect(marker.stored, isNull);
+    });
+
+    test('(f) another user clears the marker', () async {
+      await start(user: a, stored: markerA);
+
+      auth.emit(b);
+      await pumpEventQueue();
+
+      expect(repository.current, const UserSession.signedIn(b, access: none));
+      expect(marker.stored, isNull);
+    });
+
+    test('(g) a guest start without a marker writes nothing', () async {
+      await start();
+
+      expect(marker.writes, 0);
+    });
+
+    test('(h) a read error with stored A and user A starts without recovery '
+        'and cleans the marker up', () async {
+      final errors = <Object>[];
+      create(user: a, stored: markerA);
+      marker.throwOnRead = true;
+      repository.changes().listen(null, onError: errors.add);
+
+      await repository.restore();
+      await pumpEventQueue();
+
+      expect(repository.current, const UserSession.signedIn(a, access: none));
+      expect(marker.stored, isNull);
+      expect(errors, isEmpty);
+    });
+
+    test(
+      '(i) a read error with stored A on a guest start writes once',
+      () async {
+        create(stored: markerA);
+        marker.throwOnRead = true;
+
+        await repository.restore();
+
+        expect(repository.current, guest);
+        expect(marker.stored, isNull);
+        expect(marker.writes, 1);
+      },
+    );
+  });
+
+  test('TC111: regression — a recovery for B during the restore fetch of C '
+      'wins over the stored marker of A', () async {
+    const c = AuthUser(id: 'c', email: 'c@cinema.local');
+    create(user: c, stored: markerA);
+    final forC = holdNextRoleFetch();
+
+    final restoring = repository.restore();
+    await pumpEventQueue();
+    auth
+      ..emitRecovery(b)
+      ..emit(b);
+    await restoring;
+
+    expect(
+      repository.current,
+      const UserSession.signedIn(b, access: none, recoveringPassword: true),
+    );
+    expect(marker.stored, markerB);
+
+    forC.complete(UserRole.admin);
+    await pumpEventQueue();
+
+    expect(emitted.where((session) => session.user == c), isEmpty);
+  });
+
+  group('TC112: a failed marker write is retried', () {
+    test('(a) on the next publish of an equal session', () async {
+      await start(user: a);
+      auth.emitRecovery();
+      await pumpEventQueue();
+      marker.throwOnNextWrite = true;
+
+      repository.finishPasswordRecovery();
+      await pumpEventQueue();
+      expect(marker.stored, markerA);
+
+      auth.emit(a);
+      await pumpEventQueue();
+
+      expect(marker.stored, isNull);
+    });
+
+    test('(b) save then clear back-to-back ends with no marker', () async {
+      await start(user: a);
+      final save = marker.holdNextWrite();
+
+      auth.emitRecovery();
+      await pumpEventQueue();
+      repository.finishPasswordRecovery();
+      save.complete();
+      await pumpEventQueue();
+
+      expect(marker.stored, isNull);
+      expect(marker.writes, 2);
+    });
+  });
+
+  group('TC113: dispose is safe while work is in flight', () {
+    test('(a) a role fetch completing after dispose emits nothing; finish '
+        'after dispose writes nothing', () async {
+      await start();
+      final pending = holdRoleFetch();
+      auth.emit(b);
+      await pumpEventQueue();
+
+      await repository.dispose();
+      pending.complete(UserRole.admin);
+      await pumpEventQueue();
+
+      expect(emitted, isEmpty);
+      expect(repository.finishPasswordRecovery, returnsNormally);
+      await pumpEventQueue();
+      expect(marker.writes, 0);
+    });
+
+    test('(b) a restore pending at dispose completes', () async {
+      create(user: a);
+      final pending = holdNextRoleFetch();
+      final restoring = repository.restore();
+      await pumpEventQueue();
+
+      await repository.dispose();
+      await restoring;
+      pending.complete(UserRole.user);
+      await pumpEventQueue();
+
+      expect(emitted, isEmpty);
+    });
+
+    test('(c) dispose waits for a held marker write and starts no new '
+        'write', () async {
+      await start(user: a);
+      final write = marker.holdNextWrite();
+      auth.emitRecovery();
+      await pumpEventQueue();
+
+      final disposing = repository.dispose();
+      write.complete();
+      await disposing;
+
+      expect(marker.stored, markerA);
+      expect(marker.writes, 1);
+
+      repository.finishPasswordRecovery();
+      await pumpEventQueue();
+      expect(marker.writes, 1);
+    });
+  });
+
+  test('TC117: regression — a recovery event during the marker read is not '
+      'overwritten by the read result', () async {
+    create();
+    final read = marker.holdRead();
+
+    final restoring = repository.restore();
+    await pumpEventQueue();
+    auth
+      ..emitRecovery(a)
+      ..emit(a);
+    await pumpEventQueue();
+    read.complete();
+    await restoring;
+
+    expect(
+      repository.current,
+      const UserSession.signedIn(a, access: none, recoveringPassword: true),
+    );
+    expect(marker.stored, markerA);
+
+    repository.finishPasswordRecovery();
+    await pumpEventQueue();
+
+    expect(marker.stored, isNull);
+  });
+
+  test('TC124: an expired marker of the restored user signs out and is '
+      'never a normal login', () async {
+    create(
+      user: a,
+      stored: markerOfA(age: const Duration(minutes: 6)),
+    );
+
+    await repository.restore();
+    await pumpEventQueue();
+
+    expect(repository.current, guest);
+    expect(auth.signOutCalls, 1);
+    expect(marker.stored, isNull);
+    expect(
+      emitted.where(
+        (session) => session.user == a && !session.recoveringPassword,
+      ),
+      isEmpty,
+    );
+  });
+
+  group('TC125: marker TTL edge cases on start', () {
+    test('(a) a 4 minutes old marker restores the phase', () async {
+      await start(
+        user: a,
+        stored: markerOfA(age: const Duration(minutes: 4)),
+      );
+
+      expect(
+        repository.current,
+        const UserSession.signedIn(a, access: none, recoveringPassword: true),
+      );
+      expect(auth.signOutCalls, 0);
+    });
+
+    test('(b) an expired marker of another user is only cleared', () async {
+      await start(
+        user: b,
+        stored: markerOfA(age: const Duration(minutes: 6)),
+      );
+
+      expect(repository.current, const UserSession.signedIn(b, access: none));
+      expect(auth.signOutCalls, 0);
+      expect(marker.stored, isNull);
+    });
+
+    test('(c) a failed sign-out keeps the phase and the marker', () async {
+      final expired = markerOfA(age: const Duration(minutes: 6));
+      create(user: a, stored: expired);
+      auth.throwOnSignOut = true;
+
+      await repository.restore();
+
+      expect(
+        repository.current,
+        const UserSession.signedIn(a, access: none, recoveringPassword: true),
+      );
+      expect(auth.signOutCalls, 1);
+      expect(marker.stored, expired);
+      expect(marker.writes, 0);
+    });
+
+    test('(d) a user switch during the sign-out is kept', () async {
+      create(
+        user: a,
+        stored: markerOfA(age: const Duration(minutes: 6)),
+      );
+      final signOut = auth.holdSignOut();
+
+      final restoring = repository.restore();
+      await pumpEventQueue();
+      expect(auth.signOutCalls, 1);
+
+      auth.emit(b);
+      await pumpEventQueue();
+      expect(repository.current, const UserSession.signedIn(b, access: none));
+      final emittedBeforeRelease = emitted.length;
+
+      auth.throwOnSignOut = true;
+      signOut.complete();
+      await restoring;
+      await pumpEventQueue();
+
+      expect(repository.current, const UserSession.signedIn(b, access: none));
+      expect(emitted, hasLength(emittedBeforeRelease));
+    });
+  });
+
+  test('TC126: every recovery event restarts the marker time, a reload keeps '
+      'it', () async {
+    await start(user: a);
+
+    auth.emitRecovery();
+    await pumpEventQueue();
+    expect(marker.stored, markerA);
+
+    final later = now.add(const Duration(minutes: 1));
+    clock.current = later;
+    auth.emitRecovery();
+    await pumpEventQueue();
+    final restarted = RecoveryMarker(userId: 'a', startedAt: later);
+    expect(marker.stored, restarted);
+
+    create(user: a, stored: restarted);
+    clock.current = now.add(const Duration(minutes: 2));
+    await repository.restore();
+
+    expect(repository.current.recoveringPassword, isTrue);
+    expect(marker.stored, restarted);
+    expect(marker.writes, 0);
   });
 }

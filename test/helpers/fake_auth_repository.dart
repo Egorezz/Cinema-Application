@@ -53,8 +53,21 @@ class FakeAuthRepository implements AuthRepository {
     return user;
   }
 
+  int signOutCalls = 0;
+  bool throwOnSignOut = false;
+  Completer<void>? _signOutHold;
+
+  Completer<void> holdSignOut() => _signOutHold = Completer<void>();
+
   @override
-  Future<void> signOut() async => emit(null);
+  Future<void> signOut() async {
+    signOutCalls++;
+    final hold = _signOutHold;
+    _signOutHold = null;
+    if (hold != null) await hold.future;
+    if (throwOnSignOut) throw StateError('sign-out failed');
+    emit(null);
+  }
 
   void emitRecovery([AuthUser? user]) {
     final recovering = user ?? _currentUser;
@@ -93,10 +106,18 @@ class FakeUserRoleRepository implements UserRoleRepository {
   Exception? error;
   Completer<UserRole>? pending;
   int calls = 0;
+  final _queued = <Completer<UserRole>>[];
+
+  Completer<UserRole> holdNext() {
+    final hold = Completer<UserRole>();
+    _queued.add(hold);
+    return hold;
+  }
 
   @override
   Future<UserRole> currentRole() async {
     calls++;
+    if (_queued.isNotEmpty) return await _queued.removeAt(0).future;
     final hold = pending;
     if (hold != null) return await hold.future;
     final failure = error;

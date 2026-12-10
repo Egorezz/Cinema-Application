@@ -1,8 +1,11 @@
 import 'package:cinema_app/core/router/app_routes.dart';
+import 'package:cinema_app/core/utils/clock.dart';
 import 'package:cinema_app/features/auth/data/repositories/session_repository_impl.dart';
+import 'package:cinema_app/features/auth/data/repositories/shared_preferences_recovery_marker_repository_impl.dart';
 import 'package:cinema_app/features/auth/data/repositories/supabase_auth_repository_impl.dart';
 import 'package:cinema_app/features/auth/data/repositories/supabase_user_role_repository_impl.dart';
 import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
+import 'package:cinema_app/features/auth/domain/repositories/recovery_marker_repository.dart';
 import 'package:cinema_app/features/auth/domain/repositories/session_repository.dart';
 import 'package:cinema_app/features/auth/domain/repositories/user_role_repository.dart';
 import 'package:cinema_app/features/auth/domain/usecases/finish_password_recovery.dart';
@@ -21,6 +24,7 @@ import 'package:cinema_app/features/auth/presentation/register/bloc/register_cub
 import 'package:cinema_app/features/auth/presentation/reset_password/bloc/reset_password_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
 import 'package:get_it/get_it.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
 class AppDependencies {
@@ -40,7 +44,11 @@ class AppDependencies {
       )
       ..registerSingleton<UserRoleRepository>(
         SupabaseUserRoleRepositoryImpl(client),
-      );
+      )
+      ..registerSingleton<RecoveryMarkerRepository>(
+        SharedPreferencesRecoveryMarkerRepositoryImpl(SharedPreferencesAsync()),
+      )
+      ..registerSingleton<Clock>(const Clock());
   }
 
   void registerFeatures({required Uri launchUri}) {
@@ -84,6 +92,8 @@ class AppDependencies {
       authRepository: _locator<AuthRepository>(),
       resolveUserAccess: _locator<ResolveUserAccess>(),
       watchPasswordRecovery: _locator<WatchPasswordRecovery>(),
+      recoveryMarker: _locator<RecoveryMarkerRepository>(),
+      clock: _locator<Clock>(),
     );
     _locator
       ..registerSingleton<SessionRepository>(
