@@ -301,6 +301,28 @@ void main() {
     );
   });
 
+  test('TC147: passwordRecoveryRequests ignores broadcast recovery events', () {
+    final u1 = _user('u1');
+    when(() => auth.onAuthStateChange).thenAnswer(
+      (_) => Stream.fromIterable([
+        sb.AuthState(
+          sb.AuthChangeEvent.passwordRecovery,
+          _session(u1),
+          fromBroadcast: true,
+        ),
+        sb.AuthState(sb.AuthChangeEvent.passwordRecovery, _session(u1)),
+      ]),
+    );
+
+    expect(
+      repository.passwordRecoveryRequests(),
+      emitsInOrder([
+        const AuthUser(id: 'u1', email: 'u1@cinema.local'),
+        emitsDone,
+      ]),
+    );
+  });
+
   test('TC9: passwordRecoveryRequests forwards recovery events without a '
       'constructor flag', () async {
     final u1 = _user('u1');
