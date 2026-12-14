@@ -5,7 +5,7 @@ void main() {
   final now = DateTime.utc(2026, 12, 10, 12);
 
   RecoveryMarker startedBefore(Duration age) =>
-      RecoveryMarker(userId: 'a', startedAt: now.subtract(age));
+      RecoveryMarker(userId: 'a', tabId: 'tab-1', startedAt: now.subtract(age));
 
   test('TC123: a marker expires after 5 minutes or when dated in the '
       'future', () {

@@ -1,12 +1,18 @@
 import 'dart:async';
 
+import 'package:bloc_test/bloc_test.dart';
 import 'package:cinema_app/app/app.dart';
 import 'package:cinema_app/core/l10n/auth_strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
 import 'package:cinema_app/features/auth/domain/failures/auth_failure.dart';
 import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
+import 'package:cinema_app/features/auth/presentation/reset_password/bloc/reset_password_cubit.dart';
+import 'package:cinema_app/features/auth/presentation/reset_password/bloc/reset_password_state.dart';
+import 'package:cinema_app/features/auth/presentation/reset_password/ui/reset_password_page.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
+import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_state.dart';
+import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/recovery_exit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +22,11 @@ import 'package:mocktail/mocktail.dart';
 import '../../../../../helpers/fake_app_locator.dart';
 
 class _MockAuthRepository extends Mock implements AuthRepository;
+
+class _MockAuthCubit extends MockCubit<AuthState> implements AuthCubit;
+
+class _MockResetPasswordCubit extends MockCubit<ResetPasswordState>
+    implements ResetPasswordCubit;
 
 void main() {
   const user = AuthUser(id: 'u1', email: 'user@cinema.local');
@@ -251,5 +262,110 @@ void main() {
 
     expect(inField(newField, AuthStrings.samePassword), findsNothing);
     expect(inField(confirmField, AuthStrings.passwordsDoNotMatch), findsOne);
+  });
+
+  group('TC140: a recovery exit leaves the reset page', () {
+    const recoveringState = AuthState.authenticated(
+      user,
+      recoveringPassword: true,
+    );
+    const homeStub = Key('home_stub');
+
+    Future<(_MockAuthCubit, GoRouter)> pumpWithExit(
+      WidgetTester tester,
+      RecoveryExit exit,
+    ) async {
+      final auth = _MockAuthCubit();
+      final reset = _MockResetPasswordCubit();
+      whenListen(
+        auth,
+        Stream.value(recoveringState.copyWith(recoveryExit: exit)),
+        initialState: recoveringState,
+      );
+      when(() => reset.state).thenReturn(const ResetPasswordState());
+      final router = GoRouter(
+        initialLocation: AppRoutes.resetPassword,
+        routes: [
+          GoRoute(
+            path: AppRoutes.home,
+            builder: (_, _) => const Scaffold(key: homeStub),
+          ),
+          GoRoute(
+            path: AppRoutes.resetPassword,
+            builder: (_, _) => BlocProvider<ResetPasswordCubit>.value(
+              value: reset,
+              child: const ResetPasswordPage(),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        BlocProvider<AuthCubit>.value(
+          value: auth,
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return (auth, router);
+    }
+
+    testWidgets('(a) moved away -> home with the SnackBar', (tester) async {
+      final (auth, router) = await pumpWithExit(tester, RecoveryExit.movedAway);
+
+      expect(find.text(AuthStrings.recoveryMovedAway), findsOneWidget);
+      expect(router.state.uri.path, AppRoutes.home);
+      expect(find.byKey(homeStub), findsOneWidget);
+      verify(auth.acknowledgeRecoveryExit).called(1);
+    });
+
+    testWidgets('(b) cancelled -> home without a SnackBar', (tester) async {
+      final (auth, router) = await pumpWithExit(tester, RecoveryExit.cancelled);
+
+      expect(router.state.uri.path, AppRoutes.home);
+      expect(find.byType(SnackBar), findsNothing);
+      verify(auth.acknowledgeRecoveryExit).called(1);
+    });
+  });
+
+  testWidgets('TC149: an exit already set when the page opens is handled', (
+    tester,
+  ) async {
+    final auth = _MockAuthCubit();
+    final reset = _MockResetPasswordCubit();
+    whenListen(
+      auth,
+      const Stream<AuthState>.empty(),
+      initialState: const AuthState.authenticated(
+        user,
+        recoveringPassword: true,
+      ).copyWith(recoveryExit: RecoveryExit.movedAway),
+    );
+    when(() => reset.state).thenReturn(const ResetPasswordState());
+    final router = GoRouter(
+      initialLocation: AppRoutes.resetPassword,
+      routes: [
+        GoRoute(path: AppRoutes.home, builder: (_, _) => const Scaffold()),
+        GoRoute(
+          path: AppRoutes.resetPassword,
+          builder: (_, _) => BlocProvider<ResetPasswordCubit>.value(
+            value: reset,
+            child: const ResetPasswordPage(),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      BlocProvider<AuthCubit>.value(
+        value: auth,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(AuthStrings.recoveryMovedAway), findsOneWidget);
+    expect(router.state.uri.path, AppRoutes.home);
+    verify(auth.acknowledgeRecoveryExit).called(1);
   });
 }

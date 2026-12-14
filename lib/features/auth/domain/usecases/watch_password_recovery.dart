@@ -1,22 +1,18 @@
-import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
+import 'package:cinema_app/features/auth/domain/entities/recovery_launch.dart';
 import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
 
 class WatchPasswordRecovery {
   const WatchPasswordRecovery({
     required this._repository,
-    required this._launchUri,
+    required this._launch,
   });
 
   final AuthRepository _repository;
-  final Uri _launchUri;
-
-  bool get _openedFromRecoveryLink =>
-      _launchUri.path == AppRoutes.resetPassword &&
-      _launchUri.queryParameters.containsKey('code');
+  final RecoveryLaunch _launch;
 
   Stream<AuthUser> call() {
-    if (!_openedFromRecoveryLink) return const Stream.empty();
+    if (!_launch.isRecoveryLink) return const Stream.empty();
     return _repository.passwordRecoveryRequests();
   }
 }

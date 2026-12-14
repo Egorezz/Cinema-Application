@@ -1,15 +1,20 @@
 import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/utils/clock.dart';
+import 'package:cinema_app/features/auth/data/repositories/recovery_marker_repository_impl.dart';
 import 'package:cinema_app/features/auth/data/repositories/session_repository_impl.dart';
-import 'package:cinema_app/features/auth/data/repositories/shared_preferences_recovery_marker_repository_impl.dart';
 import 'package:cinema_app/features/auth/data/repositories/supabase_auth_repository_impl.dart';
 import 'package:cinema_app/features/auth/data/repositories/supabase_user_role_repository_impl.dart';
+import 'package:cinema_app/features/auth/domain/entities/recovery_launch.dart';
 import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:cinema_app/features/auth/domain/repositories/recovery_marker_repository.dart';
 import 'package:cinema_app/features/auth/domain/repositories/session_repository.dart';
 import 'package:cinema_app/features/auth/domain/repositories/user_role_repository.dart';
+import 'package:cinema_app/features/auth/domain/usecases/acknowledge_recovery_moved_away.dart';
+import 'package:cinema_app/features/auth/domain/usecases/cancel_password_recovery.dart';
+import 'package:cinema_app/features/auth/domain/usecases/claim_recovery_launch.dart';
 import 'package:cinema_app/features/auth/domain/usecases/finish_password_recovery.dart';
 import 'package:cinema_app/features/auth/domain/usecases/get_current_session.dart';
+import 'package:cinema_app/features/auth/domain/usecases/get_recovery_moved_away_pending.dart';
 import 'package:cinema_app/features/auth/domain/usecases/resolve_user_access.dart';
 import 'package:cinema_app/features/auth/domain/usecases/send_password_reset.dart';
 import 'package:cinema_app/features/auth/domain/usecases/sign_in.dart';
@@ -17,6 +22,7 @@ import 'package:cinema_app/features/auth/domain/usecases/sign_out.dart';
 import 'package:cinema_app/features/auth/domain/usecases/sign_up.dart';
 import 'package:cinema_app/features/auth/domain/usecases/update_password.dart';
 import 'package:cinema_app/features/auth/domain/usecases/watch_password_recovery.dart';
+import 'package:cinema_app/features/auth/domain/usecases/watch_recovery_moved_away.dart';
 import 'package:cinema_app/features/auth/domain/usecases/watch_session.dart';
 import 'package:cinema_app/features/auth/presentation/forgot_password/bloc/forgot_password_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/login/bloc/login_cubit.dart';
@@ -24,7 +30,6 @@ import 'package:cinema_app/features/auth/presentation/register/bloc/register_cub
 import 'package:cinema_app/features/auth/presentation/reset_password/bloc/reset_password_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
 import 'package:get_it/get_it.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
 class AppDependencies {
@@ -44,12 +49,23 @@ class AppDependencies {
       )
       ..registerSingleton<UserRoleRepository>(
         SupabaseUserRoleRepositoryImpl(client),
-      )
+      );
+  }
+
+  void registerPlatform() {
+    _locator
       ..registerSingleton<RecoveryMarkerRepository>(
-        SharedPreferencesRecoveryMarkerRepositoryImpl(SharedPreferencesAsync()),
+        PlatformRecoveryMarkerRepositoryImpl(),
       )
       ..registerSingleton<Clock>(const Clock());
   }
+
+  Future<void> claimRecoveryLaunch({required Uri launchUri}) =>
+      ClaimRecoveryLaunch(
+        markers: _locator<RecoveryMarkerRepository>(),
+        launch: RecoveryLaunch(launchUri),
+        clock: _locator<Clock>(),
+      )();
 
   void registerFeatures({required Uri launchUri}) {
     _registerAuthUseCases(launchUri);
@@ -67,14 +83,20 @@ class AppDependencies {
       ..registerLazySingleton(
         () => WatchPasswordRecovery(
           repository: _locator<AuthRepository>(),
-          launchUri: launchUri,
+          launch: RecoveryLaunch(launchUri),
         ),
       )
       ..registerLazySingleton(
-        () => SignIn(repository: _locator<AuthRepository>()),
+        () => SignIn(
+          repository: _locator<AuthRepository>(),
+          session: _locator<SessionRepository>(),
+        ),
       )
       ..registerLazySingleton(
-        () => SignUp(repository: _locator<AuthRepository>()),
+        () => SignUp(
+          repository: _locator<AuthRepository>(),
+          session: _locator<SessionRepository>(),
+        ),
       )
       ..registerLazySingleton(
         () => SignOut(repository: _locator<AuthRepository>()),
@@ -108,6 +130,22 @@ class AppDependencies {
       )
       ..registerLazySingleton(
         () => FinishPasswordRecovery(repository: _locator<SessionRepository>()),
+      )
+      ..registerLazySingleton(
+        () => CancelPasswordRecovery(session: _locator<SessionRepository>()),
+      )
+      ..registerLazySingleton(
+        () => WatchRecoveryMovedAway(repository: _locator<SessionRepository>()),
+      )
+      ..registerLazySingleton(
+        () => GetRecoveryMovedAwayPending(
+          repository: _locator<SessionRepository>(),
+        ),
+      )
+      ..registerLazySingleton(
+        () => AcknowledgeRecoveryMovedAway(
+          repository: _locator<SessionRepository>(),
+        ),
       );
   }
 
@@ -118,7 +156,12 @@ class AppDependencies {
           getCurrentSession: _locator<GetCurrentSession>(),
           watchSession: _locator<WatchSession>(),
           finishPasswordRecovery: _locator<FinishPasswordRecovery>(),
+          cancelPasswordRecovery: _locator<CancelPasswordRecovery>(),
+          watchRecoveryMovedAway: _locator<WatchRecoveryMovedAway>(),
           signOut: _locator<SignOut>(),
+          getRecoveryMovedAwayPending: _locator<GetRecoveryMovedAwayPending>(),
+          acknowledgeRecoveryMovedAway:
+              _locator<AcknowledgeRecoveryMovedAway>(),
         ),
       )
       ..registerFactory(() => LoginCubit(signIn: _locator<SignIn>()))

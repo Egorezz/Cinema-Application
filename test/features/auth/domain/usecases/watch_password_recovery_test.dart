@@ -1,4 +1,5 @@
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
+import 'package:cinema_app/features/auth/domain/entities/recovery_launch.dart';
 import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:cinema_app/features/auth/domain/usecases/watch_password_recovery.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +20,7 @@ void main() {
 
   WatchPasswordRecovery watchFrom(String launch) => WatchPasswordRecovery(
     repository: repository,
-    launchUri: Uri.parse(launch),
+    launch: RecoveryLaunch(Uri.parse(launch)),
   );
 
   group('TC7: recovery events only in the tab opened from the link', () {

@@ -28,6 +28,7 @@ void main() {
   Future<GetIt> createLocator() async {
     final locator = GetIt.asNewInstance();
     final dependencies = AppDependencies(locator)
+      ..registerPlatform()
       ..registerBackend(Supabase.instance.client)
       ..registerFeatures(launchUri: Uri.base);
     await dependencies.start();

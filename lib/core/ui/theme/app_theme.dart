@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 /// The only theme of the app (light). There is no dark theme.
 abstract final class AppTheme {
   static const double _buttonMinHeight = 44;
+  static const double _snackBarLineWidth = 3;
 
   static ThemeData light() {
     final colorScheme = ColorScheme.fromSeed(
@@ -92,6 +93,16 @@ abstract final class AppTheme {
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: _inputRadius,
           borderSide: BorderSide(color: AppColors.error, width: 2),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: AppColors.header,
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
+          color: AppColors.onHeader,
+        ),
+        actionTextColor: AppColors.accent,
+        shape: const Border(
+          top: BorderSide(color: AppColors.primary, width: _snackBarLineWidth),
         ),
       ),
       cardTheme: const CardThemeData(

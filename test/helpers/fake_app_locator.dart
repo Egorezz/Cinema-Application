@@ -17,6 +17,7 @@ class FakeAppLocator {
     this._isAdmin = false,
     this._launchUri,
     this._recoveringUserId,
+    this._foreignRecoveringUserId,
   });
 
   final AuthRepository? _authRepository;
@@ -24,11 +25,25 @@ class FakeAppLocator {
   final bool _isAdmin;
   final Uri? _launchUri;
   final String? _recoveringUserId;
+  final String? _foreignRecoveringUserId;
 
   RecoveryMarker? get _initialMarker {
-    final userId = _recoveringUserId;
-    if (userId == null) return null;
-    return RecoveryMarker(userId: userId, startedAt: DateTime.now().toUtc());
+    final startedAt = DateTime.now().toUtc();
+    final own = _recoveringUserId;
+    if (own != null) {
+      return RecoveryMarker(
+        userId: own,
+        tabId: FakeRecoveryMarkerRepository.defaultTabId,
+        startedAt: startedAt,
+      );
+    }
+    final foreign = _foreignRecoveringUserId;
+    if (foreign == null) return null;
+    return RecoveryMarker(
+      userId: foreign,
+      tabId: 'other-tab',
+      startedAt: startedAt,
+    );
   }
 
   Future<GetIt> create() async {
