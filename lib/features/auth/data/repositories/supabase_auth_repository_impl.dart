@@ -37,7 +37,7 @@ class SupabaseAuthRepositoryImpl implements AuthRepository {
       }
       return SignUpOutcome.confirmationRequired;
     } on Object catch (e) {
-      throw mapAuthError(e);
+      throw _toFailure(e);
     }
   }
 
@@ -55,7 +55,7 @@ class SupabaseAuthRepositoryImpl implements AuthRepository {
       if (user == null) throw const sb.AuthException('No user in response');
       return user.toEntity();
     } on Object catch (e) {
-      throw mapAuthError(e);
+      throw _toFailure(e);
     }
   }
 
@@ -65,7 +65,7 @@ class SupabaseAuthRepositoryImpl implements AuthRepository {
       await _auth.signOut();
     } on Object catch (e) {
       if (_auth.currentSession == null) return;
-      throw mapAuthError(e);
+      throw _toFailure(e);
     }
   }
 
@@ -92,7 +92,7 @@ class SupabaseAuthRepositoryImpl implements AuthRepository {
         redirectTo: _resetRedirect(returnTo),
       );
     } on Object catch (e) {
-      throw mapAuthError(e);
+      throw _toFailure(e);
     }
   }
 
@@ -107,7 +107,7 @@ class SupabaseAuthRepositoryImpl implements AuthRepository {
     try {
       await _auth.updateUser(sb.UserAttributes(password: password));
     } on Object catch (e) {
-      throw mapAuthError(e);
+      throw _toFailure(e);
     }
   }
 
@@ -116,7 +116,13 @@ class SupabaseAuthRepositoryImpl implements AuthRepository {
     try {
       await _auth.signOut(scope: sb.SignOutScope.global);
     } on Object catch (e) {
-      throw mapAuthError(e);
+      throw _toFailure(e);
     }
   }
+
+  AuthFailure _toFailure(Object error) => switch (error) {
+    AuthFailure() => error,
+    sb.AuthException() => error.toFailure(),
+    _ => const UnknownAuthFailure(),
+  };
 }

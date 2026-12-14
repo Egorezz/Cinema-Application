@@ -8,21 +8,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final class _NetworkFailure extends Failure implements NetworkFailure {
-  const _NetworkFailure() : super('network');
+  const _NetworkFailure();
 }
 
 final class _OtherFailure extends Failure {
-  const _OtherFailure(super.message);
+  const _OtherFailure();
 }
 
 void main() {
   testWidgets('TC3: picks OfflineView or ErrorView by failure', (tester) async {
     var retries = 0;
-    Future<void> pumpView(Failure failure) {
+    Future<void> pumpView(Failure failure, {String? message}) {
       return tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: FailureView(failure: failure, onRetry: () => retries++),
+            body: FailureView(
+              failure: failure,
+              message: message,
+              onRetry: () => retries++,
+            ),
           ),
         ),
       );
@@ -34,11 +38,14 @@ void main() {
     await tester.tap(find.text(AppStrings.retry));
     expect(retries, 1);
 
-    await pumpView(const _OtherFailure('boom'));
+    await pumpView(const _OtherFailure(), message: 'boom');
     expect(find.byType(ErrorView), findsOneWidget);
     expect(find.byType(OfflineView), findsNothing);
     expect(find.text('boom'), findsOneWidget);
     await tester.tap(find.text(AppStrings.retry));
     expect(retries, 2);
+
+    await pumpView(const _OtherFailure());
+    expect(find.text(AppStrings.errorMessage), findsOneWidget);
   });
 }

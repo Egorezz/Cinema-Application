@@ -2,6 +2,7 @@ import 'package:cinema_app/core/l10n/auth_strings.dart';
 import 'package:cinema_app/core/ui/theme/app_spacing.dart';
 import 'package:cinema_app/core/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/auth/domain/failures/auth_failure.dart';
+import 'package:cinema_app/features/auth/presentation/shared/ui/auth_failure_message.dart';
 import 'package:cinema_app/features/auth/presentation/shared/ui/auth_validators.dart';
 import 'package:cinema_app/features/auth/presentation/shared/ui/widgets/widgets.dart';
 import 'package:flutter/material.dart';
