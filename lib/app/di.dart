@@ -29,6 +29,13 @@ import 'package:cinema_app/features/auth/presentation/login/bloc/login_cubit.dar
 import 'package:cinema_app/features/auth/presentation/register/bloc/register_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/reset_password/bloc/reset_password_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
+import 'package:cinema_app/features/catalog/data/repositories/supabase_home_repository_impl.dart';
+import 'package:cinema_app/features/catalog/domain/repositories/home_repository.dart';
+import 'package:cinema_app/features/catalog/domain/usecases/get_catalog_genres.dart';
+import 'package:cinema_app/features/catalog/domain/usecases/get_continue_watching.dart';
+import 'package:cinema_app/features/catalog/domain/usecases/get_new_episodes.dart';
+import 'package:cinema_app/features/catalog/domain/usecases/get_popular_titles.dart';
+import 'package:cinema_app/features/catalog/presentation/home/bloc/home_cubit.dart';
 import 'package:get_it/get_it.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
@@ -49,7 +56,8 @@ class AppDependencies {
       )
       ..registerSingleton<UserRoleRepository>(
         SupabaseUserRoleRepositoryImpl(client),
-      );
+      )
+      ..registerSingleton<HomeRepository>(SupabaseHomeRepositoryImpl(client));
   }
 
   void registerPlatform() {
@@ -71,6 +79,7 @@ class AppDependencies {
     _registerAuthUseCases(launchUri);
     _registerSession();
     _registerAuthCubits();
+    _registerCatalog();
   }
 
   Future<void> start() => _locator<SessionRepository>().restore();
@@ -173,6 +182,30 @@ class AppDependencies {
       )
       ..registerFactory(
         () => ResetPasswordCubit(updatePassword: _locator<UpdatePassword>()),
+      );
+  }
+
+  void _registerCatalog() {
+    _locator
+      ..registerLazySingleton(
+        () => GetContinueWatching(repository: _locator<HomeRepository>()),
+      )
+      ..registerLazySingleton(
+        () => GetNewEpisodes(repository: _locator<HomeRepository>()),
+      )
+      ..registerLazySingleton(
+        () => GetPopularTitles(repository: _locator<HomeRepository>()),
+      )
+      ..registerLazySingleton(
+        () => GetCatalogGenres(repository: _locator<HomeRepository>()),
+      )
+      ..registerFactory(
+        () => HomeCubit(
+          getContinueWatching: _locator<GetContinueWatching>(),
+          getNewEpisodes: _locator<GetNewEpisodes>(),
+          getPopularTitles: _locator<GetPopularTitles>(),
+          getCatalogGenres: _locator<GetCatalogGenres>(),
+        ),
       );
   }
 }

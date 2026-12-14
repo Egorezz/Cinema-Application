@@ -1,12 +1,16 @@
 import 'dart:async';
 
 import 'package:cinema_app/app/app.dart';
+import 'package:cinema_app/core/l10n/catalog_strings.dart';
 import 'package:cinema_app/core/l10n/strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/ui/not_found_page.dart';
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
 import 'package:cinema_app/features/auth/domain/entities/user_role.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
+import 'package:cinema_app/features/catalog/domain/entities/continue_watching_item.dart';
+import 'package:cinema_app/features/catalog/domain/entities/home_title.dart';
+import 'package:cinema_app/features/catalog/domain/entities/title_type.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_app_locator.dart';
 import '../helpers/fake_auth_repository.dart';
+import '../helpers/fake_home_repository.dart';
 
 void main() {
   const user = AuthUser(id: 'u1', email: 'user@cinema.local');
@@ -28,6 +33,7 @@ void main() {
     Uri? launchUri,
     String? recoveringUserId,
     String? foreignRecoveringUserId,
+    FakeHomeRepository? home,
   }) async {
     tester.view
       ..physicalSize = const Size(800, 1000)
@@ -43,6 +49,7 @@ void main() {
           launchUri: launchUri,
           recoveringUserId: recoveringUserId,
           foreignRecoveringUserId: foreignRecoveringUserId,
+          homeRepository: home,
         ).create(),
         initialLocation: location,
       ),
@@ -335,5 +342,64 @@ void main() {
     expect(find.byKey(const Key('login_page')), findsOneWidget);
     expect(routerOf(tester).state.uri.path, AppRoutes.login);
     expect(routerOf(tester).state.uri.queryParameters['from'], '/profile');
+  });
+
+  testWidgets('TC14: a guest opens /title/42 as a public stub', (tester) async {
+    await pumpAt(tester, '/title/42');
+
+    expect(find.byKey(const Key('coming_soon_title')), findsOneWidget);
+    expect(find.text(AppStrings.titleDetail('42')), findsOneWidget);
+    expect(currentLocation(tester), '/title/42');
+  });
+
+  testWidgets('TC15: signing in and out on home refreshes continue watching', (
+    tester,
+  ) async {
+    final repository = FakeAuthRepository();
+    final home = FakeHomeRepository(
+      popularResult: const [
+        HomeTitle(id: 9, type: TitleType.movie, title: 'Хит'),
+      ],
+    );
+    await pumpAt(tester, AppRoutes.home, repository: repository, home: home);
+
+    expect(home.continueWatchingCalls, 1);
+    expect(find.text(CatalogStrings.continueWatching), findsNothing);
+
+    home.continueWatchingResult = const [
+      ContinueWatchingItem(
+        titleId: 3,
+        type: TitleType.movie,
+        title: 'Начатый фильм',
+        positionSec: 40,
+      ),
+    ];
+    repository.emit(user);
+    await tester.pumpAndSettle();
+
+    expect(home.continueWatchingCalls, 2);
+    expect(find.text(CatalogStrings.continueWatching), findsOneWidget);
+
+    home.continueWatchingResult = const [];
+    repository.emit(null);
+    await tester.pumpAndSettle();
+
+    expect(home.continueWatchingCalls, 3);
+    expect(find.text(CatalogStrings.continueWatching), findsNothing);
+  });
+
+  testWidgets('TC21: switching to another signed-in user refreshes continue '
+      'watching', (tester) async {
+    final repository = FakeAuthRepository();
+    final home = FakeHomeRepository();
+    await pumpAt(tester, AppRoutes.home, repository: repository, home: home);
+    repository.emit(user);
+    await tester.pumpAndSettle();
+    final callsAfterSignIn = home.continueWatchingCalls;
+
+    repository.emit(other);
+    await tester.pumpAndSettle();
+
+    expect(home.continueWatchingCalls, greaterThan(callsAfterSignIn));
   });
 }

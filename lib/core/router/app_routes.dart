@@ -12,7 +12,26 @@ abstract final class AppRoutes {
   static const profile = '/profile';
   static const admin = '/admin';
 
+  static const title = '/title/:id';
+
   static const returnToParam = 'from';
+  static const seasonParam = 'season';
+  static const timeParam = 't';
+
+  static String titleLocation(int id, {int? season}) => Uri(
+    path: '/title/$id',
+    queryParameters: season == null ? null : {seasonParam: '$season'},
+  ).toString();
+
+  static String watchEpisodeLocation(int episodeId, {int? t}) => Uri(
+    path: '/watch/$episodeId',
+    queryParameters: t == null ? null : {timeParam: '$t'},
+  ).toString();
+
+  static String watchMovieLocation(int titleId, {int? t}) => Uri(
+    path: '/watch/movie/$titleId',
+    queryParameters: t == null ? null : {timeParam: '$t'},
+  ).toString();
 
   /// Debug builds only: showcase of the ui-kit components.
   static const uiKit = '/ui-kit';

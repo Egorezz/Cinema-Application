@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cinema_app/app/route_guard.dart';
 import 'package:cinema_app/core/l10n/strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
@@ -14,7 +16,10 @@ import 'package:cinema_app/features/auth/presentation/register/bloc/register_cub
 import 'package:cinema_app/features/auth/presentation/register/ui/register_page.dart';
 import 'package:cinema_app/features/auth/presentation/reset_password/bloc/reset_password_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/reset_password/ui/reset_password_page.dart';
+import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
+import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_state.dart';
 import 'package:cinema_app/features/auth/presentation/shared/ui/widgets/widgets.dart';
+import 'package:cinema_app/features/catalog/presentation/home/bloc/home_cubit.dart';
 import 'package:cinema_app/features/catalog/presentation/home/ui/home_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -38,8 +43,29 @@ class AppRouter {
       routes: [
         GoRoute(
           path: AppRoutes.home,
-          builder: (context, state) =>
-              const HomePage(headerActions: [AuthHeaderAction()]),
+          builder: (context, state) => BlocProvider(
+            create: (_) {
+              final cubit = _locator<HomeCubit>();
+              unawaited(cubit.load());
+              return cubit;
+            },
+            child: BlocListener<AuthCubit, AuthState>(
+              listenWhen: (previous, current) =>
+                  previous.status != current.status ||
+                  previous.user?.id != current.user?.id,
+              listener: (context, _) =>
+                  context.read<HomeCubit>().refreshContinueWatching(),
+              child: const HomePage(headerActions: [AuthHeaderAction()]),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.title,
+          builder: (context, state) => ComingSoonPage(
+            key: const Key('coming_soon_title'),
+            title: AppStrings.titlePageTitle,
+            detail: AppStrings.titleDetail(state.pathParameters['id'] ?? ''),
+          ),
         ),
         GoRoute(
           path: AppRoutes.about,
