@@ -1,6 +1,6 @@
 import 'package:cinema_app/core/l10n/auth_strings.dart';
 import 'package:cinema_app/features/auth/presentation/shared/ui/auth_validators.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class EmailField extends StatelessWidget {
   const EmailField({

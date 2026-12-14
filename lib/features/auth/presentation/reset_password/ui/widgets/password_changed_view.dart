@@ -3,7 +3,7 @@ import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/ui/theme/app_spacing.dart';
 import 'package:cinema_app/core/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/auth/presentation/shared/ui/auth_return_navigation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class PasswordChangedView extends StatelessWidget {
   const PasswordChangedView({super.key});

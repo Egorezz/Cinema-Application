@@ -3,8 +3,8 @@ import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/ui/widgets/app_button.dart';
 import 'package:cinema_app/core/ui/widgets/app_header.dart';
 import 'package:cinema_app/core/ui/widgets/error_view.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_app_locator.dart';
 

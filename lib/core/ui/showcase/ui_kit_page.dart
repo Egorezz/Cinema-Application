@@ -2,7 +2,7 @@ import 'package:cinema_app/core/l10n/ui_kit_strings.dart';
 import 'package:cinema_app/core/ui/showcase/widgets/widgets.dart';
 import 'package:cinema_app/core/ui/theme/app_spacing.dart';
 import 'package:cinema_app/core/ui/widgets/widgets.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Debug-only showcase of every ui-kit component (route `/ui-kit`).
 class UiKitPage extends StatelessWidget {

@@ -1,9 +1,9 @@
 import 'package:cinema_app/app/app.dart';
 import 'package:cinema_app/core/l10n/auth_strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../../helpers/fake_app_locator.dart';
 import '../../../../../helpers/fake_auth_repository.dart';

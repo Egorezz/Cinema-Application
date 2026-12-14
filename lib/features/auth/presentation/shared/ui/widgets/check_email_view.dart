@@ -2,8 +2,8 @@ import 'package:cinema_app/core/l10n/auth_strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/ui/theme/app_spacing.dart';
 import 'package:cinema_app/core/ui/widgets/widgets.dart';
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CheckEmailView extends StatelessWidget {
   const CheckEmailView({required this._body, super.key});

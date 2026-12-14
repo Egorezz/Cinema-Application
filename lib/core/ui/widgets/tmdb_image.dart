@@ -2,7 +2,7 @@ import 'package:cinema_app/core/ui/breakpoints.dart';
 import 'package:cinema_app/core/ui/tmdb_image_url.dart';
 import 'package:cinema_app/core/ui/widgets/poster_placeholder.dart';
 import 'package:cinema_app/core/ui/widgets/skeleton.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class TmdbImage extends StatelessWidget {
   const TmdbImage({

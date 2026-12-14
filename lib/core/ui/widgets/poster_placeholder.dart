@@ -1,5 +1,5 @@
 import 'package:cinema_app/core/ui/theme/app_colors.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Neutral poster box with a movie icon, shown when there is no image.
 class PosterPlaceholder extends StatelessWidget {

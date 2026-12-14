@@ -1,7 +1,7 @@
 import 'package:cinema_app/core/l10n/strings.dart';
 import 'package:cinema_app/core/ui/widgets/offline_view.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('TC2: shows offline texts and retries on tap', (tester) async {

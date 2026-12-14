@@ -1,5 +1,5 @@
 import 'package:cinema_app/core/ui/widgets/widgets.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AuthSwitchLink extends StatelessWidget {
   const AuthSwitchLink({

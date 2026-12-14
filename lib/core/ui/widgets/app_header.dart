@@ -1,6 +1,6 @@
 import 'package:cinema_app/core/ui/widgets/app_header_line.dart';
 import 'package:cinema_app/core/ui/widgets/app_logo.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// App header as a sliver. Without `actions` it hides on scroll down and
 /// returns on any scroll up (floating + snap); with actions it is pinned.

@@ -7,10 +7,10 @@ import 'package:cinema_app/core/router/stream_listenable.dart';
 import 'package:cinema_app/core/ui/theme/app_theme.dart';
 import 'package:cinema_app/features/auth/domain/usecases/watch_session.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CinemaApp extends StatefulWidget {
   const CinemaApp({

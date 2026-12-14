@@ -1,7 +1,7 @@
 import 'package:cinema_app/core/ui/widgets/poster_card.dart';
 import 'package:cinema_app/core/ui/widgets/poster_card_skeleton.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('TC18: skeleton has the same size as PosterCard', (tester) async {
