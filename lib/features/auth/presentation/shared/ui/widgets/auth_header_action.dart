@@ -9,9 +9,9 @@ import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_state.dart';
 import 'package:cinema_app/features/auth/presentation/shared/ui/auth_failure_message.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AuthHeaderAction extends StatelessWidget {
   const AuthHeaderAction({super.key});

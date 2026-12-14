@@ -1,8 +1,8 @@
 import 'package:cinema_app/core/l10n/strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/ui/widgets/widgets.dart';
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});

@@ -1,5 +1,5 @@
 import 'package:cinema_app/core/l10n/ui_kit_strings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Text field styled by the app input theme.
 class InputsDemo extends StatelessWidget {

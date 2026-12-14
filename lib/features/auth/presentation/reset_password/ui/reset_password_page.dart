@@ -10,10 +10,10 @@ import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_form
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_state.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/recovery_exit.dart';
 import 'package:cinema_app/features/auth/presentation/shared/ui/widgets/widgets.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ResetPasswordPage extends StatefulWidget {
   const ResetPasswordPage({super.key});

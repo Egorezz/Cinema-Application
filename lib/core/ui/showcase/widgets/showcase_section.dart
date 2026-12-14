@@ -1,5 +1,5 @@
 import 'package:cinema_app/core/ui/theme/app_spacing.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Titled block of the ui-kit showcase.
 class ShowcaseSection extends StatelessWidget {

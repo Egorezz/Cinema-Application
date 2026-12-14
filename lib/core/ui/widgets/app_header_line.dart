@@ -1,5 +1,5 @@
 import 'package:cinema_app/core/ui/theme/app_colors.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 2 px accent line under the header, meant for `AppBar.bottom`.
 class AppHeaderLine extends StatelessWidget implements PreferredSizeWidget {

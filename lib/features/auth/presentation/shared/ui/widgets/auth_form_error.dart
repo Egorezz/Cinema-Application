@@ -1,7 +1,7 @@
 import 'package:cinema_app/core/ui/theme/app_spacing.dart';
 import 'package:cinema_app/features/auth/domain/failures/auth_failure.dart';
 import 'package:cinema_app/features/auth/presentation/shared/ui/auth_failure_message.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AuthFormError extends StatelessWidget {
   const AuthFormError(this._failure, {super.key});

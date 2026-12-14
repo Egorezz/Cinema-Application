@@ -10,9 +10,9 @@ import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_form
 import 'package:cinema_app/features/auth/presentation/shared/ui/auth_return_navigation.dart';
 import 'package:cinema_app/features/auth/presentation/shared/ui/auth_validators.dart';
 import 'package:cinema_app/features/auth/presentation/shared/ui/widgets/widgets.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});

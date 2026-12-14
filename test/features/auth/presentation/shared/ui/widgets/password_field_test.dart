@@ -1,7 +1,7 @@
 import 'package:cinema_app/core/l10n/auth_strings.dart';
 import 'package:cinema_app/features/auth/presentation/shared/ui/widgets/password_field.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('TC41: toggling the eye on a focused field refocuses it without '

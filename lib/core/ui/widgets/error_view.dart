@@ -1,7 +1,7 @@
 import 'package:cinema_app/core/l10n/strings.dart';
 import 'package:cinema_app/core/ui/theme/app_colors.dart';
 import 'package:cinema_app/core/ui/widgets/status_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ErrorView extends StatelessWidget {
   const ErrorView({

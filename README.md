@@ -110,7 +110,7 @@ Config is baked in at compile time via `--dart-define-from-file` and read only i
 
 The backend runs locally in Docker via the Supabase CLI (pinned in `package.json`).
 
-**Prerequisites:** Docker Desktop running (Windows: WSL 2 backend), Node 18+, Flutter SDK.
+**Prerequisites:** Docker Desktop running (Windows: WSL 2 backend), Node 18+, Flutter SDK 3.50+ (Dart 3.14; CI uses 3.50.3).
 
 **First-time setup** (from the repo root):
 

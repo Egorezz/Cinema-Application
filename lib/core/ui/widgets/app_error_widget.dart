@@ -1,7 +1,7 @@
 import 'package:cinema_app/core/l10n/strings.dart';
 import 'package:cinema_app/core/ui/theme/app_colors.dart';
 import 'package:cinema_app/core/ui/theme/app_spacing.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppErrorWidget extends StatelessWidget {
   const AppErrorWidget({super.key});

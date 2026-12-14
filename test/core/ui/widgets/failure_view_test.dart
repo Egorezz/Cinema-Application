@@ -4,8 +4,8 @@ import 'package:cinema_app/core/l10n/strings.dart';
 import 'package:cinema_app/core/ui/widgets/error_view.dart';
 import 'package:cinema_app/core/ui/widgets/failure_view.dart';
 import 'package:cinema_app/core/ui/widgets/offline_view.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 final class _NetworkFailure extends Failure implements NetworkFailure {
   const _NetworkFailure();
