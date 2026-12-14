@@ -1,0 +1,1 @@
+enum TitleType { movie, series }

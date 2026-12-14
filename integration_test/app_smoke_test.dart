@@ -15,6 +15,17 @@ void main() {
 
     expect(find.byKey(const Key('home_page')), findsOneWidget);
 
+    await tester.scrollUntilVisible(
+      find.text(AppStrings.aboutLink),
+      500,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const Key('home_scroll')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text(AppStrings.aboutLink));
     await tester.pumpAndSettle();
 

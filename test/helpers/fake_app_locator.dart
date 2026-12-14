@@ -5,9 +5,11 @@ import 'package:cinema_app/features/auth/domain/entities/user_role.dart';
 import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:cinema_app/features/auth/domain/repositories/recovery_marker_repository.dart';
 import 'package:cinema_app/features/auth/domain/repositories/user_role_repository.dart';
+import 'package:cinema_app/features/catalog/domain/repositories/home_repository.dart';
 import 'package:get_it/get_it.dart';
 
 import 'fake_auth_repository.dart';
+import 'fake_home_repository.dart';
 import 'fake_recovery_marker_repository.dart';
 
 class FakeAppLocator {
@@ -18,7 +20,10 @@ class FakeAppLocator {
     this._launchUri,
     this._recoveringUserId,
     this._foreignRecoveringUserId,
+    this._homeRepository,
   });
+
+  final HomeRepository? _homeRepository;
 
   final AuthRepository? _authRepository;
   final UserRoleRepository? _roleRepository;
@@ -60,7 +65,10 @@ class FakeAppLocator {
       ..registerSingleton<RecoveryMarkerRepository>(
         FakeRecoveryMarkerRepository(initial: _initialMarker),
       )
-      ..registerSingleton<Clock>(const Clock());
+      ..registerSingleton<Clock>(const Clock())
+      ..registerSingleton<HomeRepository>(
+        _homeRepository ?? FakeHomeRepository(),
+      );
     final dependencies = AppDependencies(locator)
       ..registerFeatures(
         launchUri: _launchUri ?? Uri.parse('http://localhost:3000/'),
