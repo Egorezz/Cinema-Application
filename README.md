@@ -89,7 +89,30 @@ Chrome 158 and Android Chrome 145 played this manifest natively. On Android the 
 
 Use the direct interop approach for card 6.2. Embed a `<video playsinline>` via `HtmlElementView` and `package:web`. Prefer hls.js when `Hls.isSupported()` is true and fall back to `video.src` when the browser reports native HLS support. Use `video.src` directly for MP4. Surface playback errors and call `destroy()` when changing sources or leaving the player. This gives the Web-only app control of engine selection, errors and disposal. [hls.js setup and browser caveats](https://github.com/video-dev/hls.js#using-the-default-setup)
 
-The test stream played and could seek in Chrome, Firefox, Safari on iPhone and Android Chrome. Card 6.14 covers the full seed-media and CORS matrix.
+The test stream played and could seek in Chrome, Firefox, Safari on iPhone and Android Chrome. Card 6.14 checked CORS and Chrome playback for every seed source, see [Seed media and CORS (6.14)](#seed-media-and-cors-614).
+
+## Seed media and CORS (6.14)
+
+Every source in `supabase/seed.sql` is served with `Access-Control-Allow-Origin: *`, so the player can load it from any origin (local `http://localhost:3000` and the production host alike). No source had to be moved, and the app has no `videos` Storage bucket.
+
+CORS was checked beyond the entry URL on a sample of every resource kind the player requests: master and media playlists, alternate audio and subtitle renditions, `EXT-X-MAP` init segments, the first media segment of each playlist and the Sintel AES-128 key (`key0.bin`). The playback runs below then loaded the remaining playlists and segments they needed without a CORS error.
+
+Playback was tested in headless Chrome for Testing 158 on Windows with hls.js 1.7.4, following the 6.1 decision: hls.js for HLS, `video.src` for MP4. Each run had to start playback, seek to 20 seconds (MP4: to its end minus 2 seconds) and keep advancing. Errors were recorded until that check passed, not while tearing the player down. Three runs in a row: all six sources passed every time with no fatal error and no CORS error. Only Chrome was tested: Firefox, and Safari with native HLS (including the Sintel AES key), are not verified for the seed sources yet.
+
+The resolution column is the hls.js quality level that was playing when the check passed, not the highest rendition of the stream.
+
+| Code | Host | Format | Engine | Resolution at check | Non-fatal hls.js events (3 runs) |
+| --- | --- | --- | --- | --- | --- |
+| `MUX_BBB` | test-streams.mux.dev | HLS, TS | hls.js | 1280x720 | `bufferSeekOverHole` in 2 runs |
+| `MUX_TOS` | test-streams.mux.dev | HLS, fMP4, separate audio and TTML subtitles | hls.js | 1920x800 | `aborted` during the seek |
+| `US_TOS` | demo.unified-streaming.com | HLS, TS | hls.js | 1680x750 | `bufferSeekOverHole` |
+| `SINTEL` | storage.googleapis.com | HLS, fMP4, AES-128 video | hls.js | 640x273 | `aborted` during the seek, `bufferSeekOverHole` |
+| `MUX_PTS` | test-streams.mux.dev | HLS, TS with shifted PTS | hls.js | 864x486 | `bufferNudgeOnStall` or `bufferSeekOverHole` |
+| `FLOWER` | interactive-examples.mdn.mozilla.net | MP4, 5 seconds | `video.src` | 960x540 | — |
+
+`aborted` is hls.js cancelling the segment it was loading for the old position when a seek starts; a separate run that tagged each event found it firing while the video was seeking, on `tos_1080p/3.m4s` and Sintel `seg-2.m4s`. The buffer events are stalls and gaps that hls.js skips on its own. Card 6.2 should therefore log non-fatal errors and only show an error state on fatal ones. `MUX_BBB`, `US_TOS` and `MUX_PTS` usually took 19–21 seconds to pass because of these stalls (the fMP4 sources took 3–4 seconds), so they are the sources to use when testing stall and seek handling in 6.2.
+
+All hosts are third-party demo servers outside our control. If one stops sending CORS headers or removes a file, upload that stream to a public Supabase Storage bucket `videos` (new migration) and ask the `seed.sql` owner to replace the URL. `video_sources.url` accepts only `https://`.
 
 ## Environments
 
@@ -142,8 +165,9 @@ npx supabase migration new <name>  # new migration
 
 **Seed data** (`supabase/seed.sql`, applied by `db reset`):
 - 3 published movies + 1 draft movie, 2 series (2 seasons x 3 episodes each), all with open video sources.
+- 40 filler movies and 40 filler series (`Тестовый фильм NN` / `Тестовый сериал NN`) for catalog pagination: no video sources, no seasons, ratings below the real titles.
 - Dev logins (local only): `admin@cinema.local` / `admin12345` (admin), `user@cinema.local` / `user12345` (regular user). Never run `supabase db push --include-seed` against the cloud project.
-- Sources are third-party demo hosts (Mux, Unified Streaming, Shaka, MDN) that send CORS headers; the full playback/CORS check is card 6.14.
+- Sources are third-party demo hosts (Mux, Unified Streaming, Shaka, MDN) that send CORS headers; see [Seed media and CORS (6.14)](#seed-media-and-cors-614).
 
 **Auth (local):**
 - Email confirmation is on: a new user must open the link from the email before password sign-in works.
