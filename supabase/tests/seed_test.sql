@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(20);
 
 -- Every check is scoped to the seed fixtures, so the suite stays green after local
 -- imports / edits. Seed titles: movies by tmdb_id, draft and series by title.
@@ -94,6 +94,34 @@ select ok(
       and exists (select 1 from auth.identities i where i.user_id = u.id)
      from auth.users u where u.id = '00000000-0000-0000-0000-5eed00000001'),
   'TC4: admin seed user is confirmed and has an identity'
+);
+
+-- TC6: catalog fillers (outside seed_titles): published, no sources, no seasons
+select is(
+  (select count(*)::int from public.titles
+    where tmdb_id is null and title like 'Тестовый фильм %' and type = 'movie' and is_published),
+  40,
+  'TC6: 40 published filler movies'
+);
+select is(
+  (select count(*)::int from public.titles
+    where tmdb_id is null and title like 'Тестовый сериал %' and type = 'series' and is_published),
+  40,
+  'TC6: 40 published filler series'
+);
+select is(
+  (select count(*)::int from public.video_sources v
+     join public.titles t on t.id = v.title_id
+    where t.tmdb_id is null and (t.title like 'Тестовый фильм %' or t.title like 'Тестовый сериал %')),
+  0,
+  'TC6: fillers have no video_sources'
+);
+select is(
+  (select count(*)::int from public.seasons s
+     join public.titles t on t.id = s.title_id
+    where t.tmdb_id is null and (t.title like 'Тестовый фильм %' or t.title like 'Тестовый сериал %')),
+  0,
+  'TC6: fillers have no seasons'
 );
 
 set local role authenticated;

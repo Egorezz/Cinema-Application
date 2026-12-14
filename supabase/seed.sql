@@ -1,5 +1,6 @@
 -- Local dev seed, applied by `npx supabase db reset` after all migrations.
--- Only open-licence media with CORS. Fixtures: 2 test users, 3 published movies + 1 draft, 2 series.
+-- Only open-licence media with CORS. Fixtures: 2 test users, 3 published movies + 1 draft, 2 series,
+-- plus 40 filler movies and 40 filler series (catalog pagination, no sources / seasons).
 -- Local only: never push this seed to the cloud project (it contains test users with known passwords).
 
 -- Test users (local dev only). Empty strings, not NULL, in the *_token / email_change columns:
@@ -68,9 +69,9 @@ join public.titles t on t.type = m.type
 join seed_sources s on s.code = m.code;
 
 -- Series
-insert into public.titles (type, title, overview, year, status, is_published) values
-  ('series', 'Тестовые потоки', 'Подборка технических демонстрационных потоков.', 2024, 'returning', true),
-  ('series', 'Открытые фильмы Blender', 'Короткометражки с открытой лицензией от Blender Foundation.', 2008, 'ended', true);
+insert into public.titles (type, title, overview, year, rating, status, is_published) values
+  ('series', 'Тестовые потоки', 'Подборка технических демонстрационных потоков.', 2024, 6.9, 'returning', true),
+  ('series', 'Открытые фильмы Blender', 'Короткометражки с открытой лицензией от Blender Foundation.', 2008, 7.1, 'ended', true);
 
 -- Genres (TMDB ids, see public.genres).
 insert into public.title_genres (title_id, genre_id)
@@ -122,5 +123,30 @@ join public.titles t on t.type = 'series' and t.title = m.ttl
 join public.seasons se on se.title_id = t.id and se.season_number = m.sn
 join public.episodes ep on ep.season_id = se.id and ep.episode_number = m.en
 join seed_sources s on s.code = m.code;
+
+-- Catalog filler for pagination (3 pages of ~20 per type): published, no tmdb_id, no sources, no seasons.
+-- Ratings stay 3.0-6.4, below the real seed movies and series, so «popular» keeps the playable titles first.
+insert into public.titles (type, title, overview, year, rating, status, is_published)
+select 'movie', 'Тестовый фильм ' || lpad(n::text, 2, '0'), 'Заполнитель каталога для проверки пагинации.',
+       1990 + n % 35, round(3.0 + (n % 35) / 10.0, 1), 'released', true
+from generate_series(1, 40) as n;
+
+insert into public.titles (type, title, overview, year, rating, status, is_published)
+select 'series', 'Тестовый сериал ' || lpad(n::text, 2, '0'), 'Заполнитель каталога для проверки пагинации.',
+       1990 + n % 35, round(3.0 + (n % 35) / 10.0, 1),
+       case when n % 2 = 0 then 'returning' else 'ended' end, true
+from generate_series(1, 40) as n;
+
+insert into public.title_genres (title_id, genre_id)
+select t.id, (array[28, 12, 16, 35, 80, 18, 14, 27, 878, 53])[1 + (n - 1) % 10]
+from generate_series(1, 40) as n
+join public.titles t on t.type = 'movie' and t.tmdb_id is null
+  and t.title = 'Тестовый фильм ' || lpad(n::text, 2, '0');
+
+insert into public.title_genres (title_id, genre_id)
+select t.id, (array[10759, 10765, 18, 35, 80, 9648, 10762, 16])[1 + (n - 1) % 8]
+from generate_series(1, 40) as n
+join public.titles t on t.type = 'series' and t.tmdb_id is null
+  and t.title = 'Тестовый сериал ' || lpad(n::text, 2, '0');
 
 drop table seed_sources;

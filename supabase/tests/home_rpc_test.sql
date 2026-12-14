@@ -1,6 +1,9 @@
 begin;
 select plan(30);
 
+-- Isolate the test from seed data: only the fixtures below may be published (rolled back at the end).
+update public.titles set is_published = false where is_published;
+
 -- Fixtures: admin (a41a), user A (a41b), user B (a41c)
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000a41a', 'home-admin@test.local'),
