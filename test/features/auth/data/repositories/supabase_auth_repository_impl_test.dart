@@ -1,4 +1,3 @@
-import 'package:cinema_app/core/l10n/auth_strings.dart';
 import 'package:cinema_app/features/auth/data/repositories/supabase_auth_repository_impl.dart';
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
 import 'package:cinema_app/features/auth/domain/entities/sign_up_outcome.dart';
@@ -66,16 +65,7 @@ void main() {
       ),
     );
 
-    expect(
-      signIn,
-      throwsA(
-        isA<InvalidCredentialsFailure>().having(
-          (f) => f.message,
-          'message',
-          'Неверный email или пароль',
-        ),
-      ),
-    );
+    expect(signIn, throwsA(isA<InvalidCredentialsFailure>()));
   });
 
   test('TC2: signIn maps email_not_confirmed to EmailNotConfirmedFailure', () {
@@ -101,21 +91,40 @@ void main() {
     await expectLater(signUp, throwsA(isA<UserAlreadyExistsFailure>()));
 
     stubSignUp(sb.AuthRetryableFetchException());
-    await expectLater(
-      signUp,
-      throwsA(
-        isA<AuthNetworkFailure>().having(
-          (f) => f.message,
-          'message',
-          AuthStrings.network,
-        ),
-      ),
-    );
+    await expectLater(signUp, throwsA(isA<AuthNetworkFailure>()));
 
     stubSignUp(
       const sb.AuthApiException('?', statusCode: '400', code: 'something_new'),
     );
     await expectLater(signUp, throwsA(isA<UnknownAuthFailure>()));
+  });
+
+  test('TC153: maps by exception type and code only, never by status or '
+      'message', () async {
+    stubSignIn(
+      const sb.AuthApiException('Invalid login credentials', statusCode: '400'),
+    );
+    await expectLater(signIn, throwsA(isA<UnknownAuthFailure>()));
+
+    when(
+      () => auth.resetPasswordForEmail(
+        any(),
+        redirectTo: any(named: 'redirectTo'),
+      ),
+    ).thenThrow(const sb.AuthApiException('Too many', statusCode: '429'));
+    await expectLater(
+      repository.sendPasswordReset(email: 'a@b.c'),
+      throwsA(isA<UnknownAuthFailure>()),
+    );
+
+    stubSignUp(
+      sb.AuthWeakPasswordException(
+        message: 'Password is too weak',
+        statusCode: '422',
+        reasons: const ['length'],
+      ),
+    );
+    await expectLater(signUp, throwsA(isA<WeakPasswordFailure>()));
   });
 
   test('TC4: signUp returns signedIn with a session, else '

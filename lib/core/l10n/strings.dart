@@ -8,6 +8,7 @@ abstract final class AppStrings {
   static const notFoundTitle = 'Страница не найдена';
   static const retry = 'Повторить';
   static const errorTitle = 'Что-то пошло не так';
+  static const errorMessage = 'Попробуйте ещё раз';
   static const emptyTitle = 'Ничего не найдено';
   static const offlineTitle = 'Нет сети';
   static const offlineMessage =

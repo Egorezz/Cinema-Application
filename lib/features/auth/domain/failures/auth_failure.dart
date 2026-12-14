@@ -1,39 +1,38 @@
 import 'package:cinema_app/core/errors/failure.dart';
 import 'package:cinema_app/core/errors/network_failure.dart';
-import 'package:cinema_app/core/l10n/auth_strings.dart';
 
 sealed class AuthFailure extends Failure {
-  const AuthFailure(super.message);
+  const AuthFailure();
 }
 
 final class InvalidCredentialsFailure extends AuthFailure {
-  const InvalidCredentialsFailure() : super(AuthStrings.invalidCredentials);
+  const InvalidCredentialsFailure();
 }
 
 final class EmailNotConfirmedFailure extends AuthFailure {
-  const EmailNotConfirmedFailure() : super(AuthStrings.emailNotConfirmed);
+  const EmailNotConfirmedFailure();
 }
 
 final class UserAlreadyExistsFailure extends AuthFailure {
-  const UserAlreadyExistsFailure() : super(AuthStrings.userAlreadyExists);
+  const UserAlreadyExistsFailure();
 }
 
 final class WeakPasswordFailure extends AuthFailure {
-  const WeakPasswordFailure() : super(AuthStrings.weakPassword);
+  const WeakPasswordFailure();
 }
 
 final class SamePasswordFailure extends AuthFailure {
-  const SamePasswordFailure() : super(AuthStrings.samePassword);
+  const SamePasswordFailure();
 }
 
 final class RateLimitedFailure extends AuthFailure {
-  const RateLimitedFailure() : super(AuthStrings.rateLimited);
+  const RateLimitedFailure();
 }
 
 final class AuthNetworkFailure extends AuthFailure implements NetworkFailure {
-  const AuthNetworkFailure() : super(AuthStrings.network);
+  const AuthNetworkFailure();
 }
 
 final class UnknownAuthFailure extends AuthFailure {
-  const UnknownAuthFailure() : super(AuthStrings.unknown);
+  const UnknownAuthFailure();
 }

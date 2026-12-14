@@ -1,9 +1,8 @@
 import 'package:equatable/equatable.dart';
 
 abstract class Failure extends Equatable implements Exception {
-  const Failure(this.message);
-  final String message;
+  const Failure();
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => const [];
 }
