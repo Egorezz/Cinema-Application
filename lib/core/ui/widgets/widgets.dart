@@ -12,6 +12,7 @@ export 'poster_card.dart';
 export 'poster_card_skeleton.dart';
 export 'poster_placeholder.dart';
 export 'responsive_grid.dart';
+export 'responsive_sliver_grid.dart';
 export 'skeleton.dart';
 export 'status_view.dart';
 export 'tmdb_image.dart';
