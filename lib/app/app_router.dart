@@ -25,7 +25,11 @@ import 'package:cinema_app/features/catalog/presentation/home/ui/home_page.dart'
 import 'package:cinema_app/features/catalog/presentation/shared/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/catalog/presentation/titles/bloc/titles_cubit.dart';
 import 'package:cinema_app/features/catalog/presentation/titles/ui/titles_page.dart';
+import 'package:cinema_app/features/player/domain/entities/player_target.dart';
+import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
+import 'package:cinema_app/features/player/presentation/player/ui/player_page.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
@@ -133,23 +137,19 @@ class AppRouter {
         GoRoute(
           path: AppRoutes.watchMovie,
           redirect: (context, state) => guard.requireSignIn(state.uri),
-          builder: (context, state) => ComingSoonPage(
-            key: const Key('coming_soon_watch_movie'),
-            title: AppStrings.playerMovieTitle,
-            detail: AppStrings.movieDetail(
-              state.pathParameters['titleId'] ?? '',
-            ),
+          builder: (context, state) => _player(
+            state,
+            int.tryParse(state.pathParameters['titleId'] ?? ''),
+            MovieTarget.new,
           ),
         ),
         GoRoute(
           path: AppRoutes.watchEpisode,
           redirect: (context, state) => guard.requireSignIn(state.uri),
-          builder: (context, state) => ComingSoonPage(
-            key: const Key('coming_soon_watch_episode'),
-            title: AppStrings.playerEpisodeTitle,
-            detail: AppStrings.episodeDetail(
-              state.pathParameters['episodeId'] ?? '',
-            ),
+          builder: (context, state) => _player(
+            state,
+            int.tryParse(state.pathParameters['episodeId'] ?? ''),
+            EpisodeTarget.new,
           ),
         ),
         GoRoute(
@@ -184,6 +184,22 @@ class AppRouter {
       ],
       errorBuilder: (context, state) =>
           NotFoundPage(path: state.uri.toString()),
+    );
+  }
+
+  Widget _player(
+    GoRouterState state,
+    int? id,
+    PlayerTarget Function(int id) target,
+  ) {
+    if (id == null) return NotFoundPage(path: state.uri.toString());
+    return BlocProvider(
+      create: (_) {
+        final cubit = _locator<PlayerCubit>(param1: target(id));
+        unawaited(cubit.load());
+        return cubit;
+      },
+      child: const PlayerPage(),
     );
   }
 }

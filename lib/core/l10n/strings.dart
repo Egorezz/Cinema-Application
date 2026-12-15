@@ -16,16 +16,10 @@ abstract final class AppStrings {
   static const startupErrorTitle = 'Не удалось запустить приложение';
   static const startupErrorMessage = 'Попробуйте обновить страницу позже';
   static const comingSoon = 'Раздел скоро появится';
-  static const playerEpisodeTitle = 'Плеер — эпизод';
-  static const playerMovieTitle = 'Плеер — фильм';
   static const subscriptionsTitle = 'Подписки';
   static const profileTitle = 'Профиль';
   static const adminTitle = 'Админка';
   static const titlePageTitle = 'Тайтл';
 
   static String titleDetail(String id) => 'Тайтл $id';
-
-  static String episodeDetail(String id) => 'Эпизод $id';
-
-  static String movieDetail(String id) => 'Фильм $id';
 }

@@ -7,10 +7,13 @@ import 'package:cinema_app/features/auth/domain/repositories/recovery_marker_rep
 import 'package:cinema_app/features/auth/domain/repositories/user_role_repository.dart';
 import 'package:cinema_app/features/catalog/domain/repositories/home_repository.dart';
 import 'package:cinema_app/features/catalog/domain/repositories/titles_repository.dart';
+import 'package:cinema_app/features/player/domain/repositories/video_source_repository.dart';
+import 'package:cinema_app/features/player/domain/services/playback_engine.dart';
 import 'package:get_it/get_it.dart';
 
 import 'fake_auth_repository.dart';
 import 'fake_home_repository.dart';
+import 'fake_player.dart';
 import 'fake_recovery_marker_repository.dart';
 import 'fake_titles_repository.dart';
 
@@ -75,7 +78,9 @@ class FakeAppLocator {
       )
       ..registerSingleton<TitlesRepository>(
         _titlesRepository ?? FakeTitlesRepository(),
-      );
+      )
+      ..registerSingleton<VideoSourceRepository>(FakeVideoSourceRepository())
+      ..registerFactory<PlaybackEngine>(FakePlaybackEngine.new);
     final dependencies = AppDependencies(locator)
       ..registerFeatures(
         launchUri: _launchUri ?? Uri.parse('http://localhost:3000/'),

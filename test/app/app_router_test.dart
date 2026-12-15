@@ -130,8 +130,7 @@ void main() {
     await logIn(tester);
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('coming_soon_watch_episode')), findsOneWidget);
-    expect(find.text('Эпизод 1'), findsOneWidget);
+    expect(find.byKey(const Key('player_page')), findsOneWidget);
     expect(currentLocation(tester), '/watch/1');
   });
 
@@ -187,12 +186,10 @@ void main() {
     expect(find.byKey(const Key('reset_password_new')), findsOneWidget);
   });
 
-  for (final (path, pageKey, detail) in const [
-    ('/watch/1', 'coming_soon_watch_episode', 'Эпизод 1'),
-    ('/watch/movie/5', 'coming_soon_watch_movie', 'Фильм 5'),
-    (AppRoutes.subscriptions, 'coming_soon_subscriptions', null),
-    (AppRoutes.profile, 'coming_soon_profile', null),
-    (AppRoutes.admin, 'coming_soon_admin', null),
+  for (final (path, pageKey) in const [
+    (AppRoutes.subscriptions, 'coming_soon_subscriptions'),
+    (AppRoutes.profile, 'coming_soon_profile'),
+    (AppRoutes.admin, 'coming_soon_admin'),
   ]) {
     testWidgets('TC82: TC14 signed-in admin deep link $path opens $pageKey', (
       tester,
@@ -205,9 +202,29 @@ void main() {
       );
 
       expect(find.byKey(Key(pageKey)), findsOneWidget);
-      if (detail != null) expect(find.text(detail), findsOneWidget);
     });
   }
+
+  for (final path in const ['/watch/1', '/watch/movie/5']) {
+    testWidgets('TC16: signed-in user deep link $path opens the player', (
+      tester,
+    ) async {
+      await pumpAt(tester, path, repository: FakeAuthRepository(user: user));
+
+      expect(find.byKey(const Key('player_page')), findsOneWidget);
+    });
+  }
+
+  testWidgets('TC22: signed-in /watch/abc shows NotFoundPage', (tester) async {
+    await pumpAt(
+      tester,
+      '/watch/abc',
+      repository: FakeAuthRepository(user: user),
+    );
+
+    expect(find.byType(NotFoundPage), findsOneWidget);
+    expect(find.byKey(const Key('player_page')), findsNothing);
+  });
 
   testWidgets('TC81: /admin sends a guest to login and a non-admin home', (
     tester,
@@ -243,7 +260,7 @@ void main() {
     pending.complete(UserRole.user);
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('coming_soon_watch_episode')), findsOneWidget);
+    expect(find.byKey(const Key('player_page')), findsOneWidget);
     expect(currentLocation(tester), '/watch/1');
   });
 

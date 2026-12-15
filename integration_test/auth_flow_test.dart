@@ -91,7 +91,7 @@ void main() {
       'user12345',
     );
     await tester.tap(find.byKey(const Key('login_submit')));
-    final episodePage = find.byKey(const Key('coming_soon_watch_episode'));
+    final episodePage = find.byKey(const Key('player_page'));
     await pumpUntilFound(tester, episodePage);
     expect(
       GoRouter.of(tester.element(episodePage)).state.uri.toString(),

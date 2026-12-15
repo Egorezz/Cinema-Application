@@ -40,6 +40,13 @@ import 'package:cinema_app/features/catalog/domain/usecases/get_popular_titles.d
 import 'package:cinema_app/features/catalog/domain/usecases/get_titles_page.dart';
 import 'package:cinema_app/features/catalog/presentation/home/bloc/home_cubit.dart';
 import 'package:cinema_app/features/catalog/presentation/titles/bloc/titles_cubit.dart';
+import 'package:cinema_app/features/player/data/engine/playback_engine_impl.dart';
+import 'package:cinema_app/features/player/data/repositories/supabase_video_source_repository_impl.dart';
+import 'package:cinema_app/features/player/domain/entities/player_target.dart';
+import 'package:cinema_app/features/player/domain/repositories/video_source_repository.dart';
+import 'package:cinema_app/features/player/domain/services/playback_engine.dart';
+import 'package:cinema_app/features/player/domain/usecases/get_video_sources.dart';
+import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:get_it/get_it.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
@@ -64,6 +71,9 @@ class AppDependencies {
       ..registerSingleton<HomeRepository>(SupabaseHomeRepositoryImpl(client))
       ..registerSingleton<TitlesRepository>(
         SupabaseTitlesRepositoryImpl(client),
+      )
+      ..registerSingleton<VideoSourceRepository>(
+        SupabaseVideoSourceRepositoryImpl(client),
       );
   }
 
@@ -72,7 +82,8 @@ class AppDependencies {
       ..registerSingleton<RecoveryMarkerRepository>(
         PlatformRecoveryMarkerRepositoryImpl(),
       )
-      ..registerSingleton<Clock>(const Clock());
+      ..registerSingleton<Clock>(const Clock())
+      ..registerFactory<PlaybackEngine>(PlatformPlaybackEngineImpl.new);
   }
 
   Future<void> claimRecoveryLaunch({required Uri launchUri}) =>
@@ -87,6 +98,7 @@ class AppDependencies {
     _registerSession();
     _registerAuthCubits();
     _registerCatalog();
+    _registerPlayer();
   }
 
   Future<void> start() => _locator<SessionRepository>().restore();
@@ -219,6 +231,20 @@ class AppDependencies {
       )
       ..registerFactory(
         () => TitlesCubit(getTitlesPage: _locator<GetTitlesPage>()),
+      );
+  }
+
+  void _registerPlayer() {
+    _locator
+      ..registerLazySingleton(
+        () => GetVideoSources(repository: _locator<VideoSourceRepository>()),
+      )
+      ..registerFactoryParam<PlayerCubit, PlayerTarget, void>(
+        (target, _) => PlayerCubit(
+          target: target,
+          getVideoSources: _locator<GetVideoSources>(),
+          engine: _locator<PlaybackEngine>(),
+        ),
       );
   }
 }
