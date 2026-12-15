@@ -123,6 +123,7 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
       return;
     }
     if (_disposed) return;
+    _destroyHls();
     if (Hls.isSupported()) {
       final hls = Hls()
         ..on(Hls.events.error, _onHlsError.toJS)
