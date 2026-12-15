@@ -118,6 +118,16 @@ abstract final class AppTheme {
           top: BorderSide(color: AppColors.primary, width: _snackBarLineWidth),
         ),
       ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 3,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(AppSpacing.radiusS)),
+          side: BorderSide(color: AppColors.border),
+        ),
+        textStyle: textTheme.bodyLarge,
+      ),
       cardTheme: const CardThemeData(
         elevation: 0,
         color: AppColors.surface,

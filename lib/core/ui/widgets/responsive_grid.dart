@@ -31,6 +31,21 @@ class ResponsiveGrid extends StatelessWidget {
   static double _spacingFor(ScreenSize size) =>
       size == ScreenSize.mobile ? AppSpacing.m : AppSpacing.l;
 
+  static SliverGridDelegate delegateFor(BuildContext context, double width) {
+    final size = ScreenSize.fromWidth(width);
+    final columns = columnsFor(size);
+    final spacing = _spacingFor(size);
+    // Clamped: during width animations the width can be smaller than the
+    // gaps, and a negative extent would trip the grid delegate asserts.
+    final cellWidth = math.max(0, (width - spacing * (columns - 1)) / columns);
+    return SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: columns,
+      mainAxisSpacing: spacing,
+      crossAxisSpacing: spacing,
+      mainAxisExtent: cellWidth * 1.5 + PosterCard.textAreaHeightOf(context),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -40,28 +55,13 @@ class ResponsiveGrid extends StatelessWidget {
           'ResponsiveGrid needs a bounded width (not inside a horizontal '
           'scroll view or an unconstrained Row).',
         );
-        final size = ScreenSize.fromWidth(constraints.maxWidth);
-        final columns = columnsFor(size);
-        final spacing = _spacingFor(size);
-        // Clamped: during width animations maxWidth can be smaller than the
-        // gaps, and a negative extent would trip the grid delegate asserts.
-        final cellWidth = math.max(
-          0,
-          (constraints.maxWidth - spacing * (columns - 1)) / columns,
-        );
         return GridView.builder(
           shrinkWrap: _shrinkWrap,
           physics: _physics,
           padding: EdgeInsets.zero,
           itemCount: _itemCount,
           itemBuilder: _itemBuilder,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            mainAxisSpacing: spacing,
-            crossAxisSpacing: spacing,
-            mainAxisExtent:
-                cellWidth * 1.5 + PosterCard.textAreaHeightOf(context),
-          ),
+          gridDelegate: delegateFor(context, constraints.maxWidth),
         );
       },
     );

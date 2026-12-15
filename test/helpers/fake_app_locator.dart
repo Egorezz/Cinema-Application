@@ -6,11 +6,13 @@ import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dar
 import 'package:cinema_app/features/auth/domain/repositories/recovery_marker_repository.dart';
 import 'package:cinema_app/features/auth/domain/repositories/user_role_repository.dart';
 import 'package:cinema_app/features/catalog/domain/repositories/home_repository.dart';
+import 'package:cinema_app/features/catalog/domain/repositories/titles_repository.dart';
 import 'package:get_it/get_it.dart';
 
 import 'fake_auth_repository.dart';
 import 'fake_home_repository.dart';
 import 'fake_recovery_marker_repository.dart';
+import 'fake_titles_repository.dart';
 
 class FakeAppLocator {
   const FakeAppLocator({
@@ -21,9 +23,11 @@ class FakeAppLocator {
     this._recoveringUserId,
     this._foreignRecoveringUserId,
     this._homeRepository,
+    this._titlesRepository,
   });
 
   final HomeRepository? _homeRepository;
+  final TitlesRepository? _titlesRepository;
 
   final AuthRepository? _authRepository;
   final UserRoleRepository? _roleRepository;
@@ -68,6 +72,9 @@ class FakeAppLocator {
       ..registerSingleton<Clock>(const Clock())
       ..registerSingleton<HomeRepository>(
         _homeRepository ?? FakeHomeRepository(),
+      )
+      ..registerSingleton<TitlesRepository>(
+        _titlesRepository ?? FakeTitlesRepository(),
       );
     final dependencies = AppDependencies(locator)
       ..registerFeatures(

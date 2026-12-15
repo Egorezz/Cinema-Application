@@ -9,6 +9,10 @@ abstract final class CatalogStrings {
   static const movie = 'Фильм';
   static const scrollBack = 'Назад';
   static const scrollForward = 'Вперёд';
+  static const movies = 'Фильмы';
+  static const series = 'Сериалы';
+  static const allTitles = 'Фильмы и сериалы';
+  static const catalogMenu = 'Каталог';
 
   static String episodeShort(int season, int episode) => 'S$season E$episode';
 }
