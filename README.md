@@ -91,6 +91,14 @@ Use the direct interop approach for card 6.2. Embed a `<video playsinline>` via 
 
 The test stream played and could seek in Chrome, Firefox, Safari on iPhone and Android Chrome. Card 6.14 checked CORS and Chrome playback for every seed source, see [Seed media and CORS (6.14)](#seed-media-and-cors-614).
 
+### Player (6.2)
+
+The player screen (`lib/features/player/`) plays the first source returned by `get_video_sources`. The web engine (`data/engine/web_playback_engine_impl.dart`) owns one `<video playsinline>` element per page and picks the path per source: MP4 goes to `video.src`; HLS uses hls.js when `Hls.isSupported()`, otherwise `video.src` if the browser reports native HLS support, otherwise an error. Fatal hls.js errors and the video `error` event show the error state with «Повторить»; non-fatal hls.js errors are only logged. Leaving the page destroys the hls.js instance and releases the video element.
+
+hls.js is vendored, not loaded from a CDN: `web/vendor/hls/hls.min.js` (version 1.7.4) with its `LICENSE`. The script is injected on the first HLS playback, so other pages never download it. To update it, run `npm pack hls.js@<version>` in an empty temporary directory outside the repo, extract the archive and copy `package/dist/hls.min.js` and `package/LICENSE` into `web/vendor/hls/`, then update the version here. hls.js is not a dependency in `package.json`.
+
+On iOS Safari `video.volume` is read-only, so the player shows only the mute button there and hides the volume slider.
+
 ## Seed media and CORS (6.14)
 
 Every source in `supabase/seed.sql` is served with `Access-Control-Allow-Origin: *`, so the player can load it from any origin (local `http://localhost:3000` and the production host alike). No source had to be moved, and the app has no `videos` Storage bucket.
