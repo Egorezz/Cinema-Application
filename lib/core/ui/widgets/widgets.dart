@@ -7,6 +7,7 @@ export 'content_container.dart';
 export 'empty_view.dart';
 export 'error_view.dart';
 export 'failure_view.dart';
+export 'home_logo_link.dart';
 export 'offline_view.dart';
 export 'poster_card.dart';
 export 'poster_card_skeleton.dart';

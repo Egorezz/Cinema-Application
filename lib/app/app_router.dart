@@ -19,8 +19,12 @@ import 'package:cinema_app/features/auth/presentation/reset_password/ui/reset_pa
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_state.dart';
 import 'package:cinema_app/features/auth/presentation/shared/ui/widgets/widgets.dart';
+import 'package:cinema_app/features/catalog/domain/entities/title_type.dart';
 import 'package:cinema_app/features/catalog/presentation/home/bloc/home_cubit.dart';
 import 'package:cinema_app/features/catalog/presentation/home/ui/home_page.dart';
+import 'package:cinema_app/features/catalog/presentation/shared/ui/widgets/widgets.dart';
+import 'package:cinema_app/features/catalog/presentation/titles/bloc/titles_cubit.dart';
+import 'package:cinema_app/features/catalog/presentation/titles/ui/titles_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
@@ -55,9 +59,34 @@ class AppRouter {
                   previous.user?.id != current.user?.id,
               listener: (context, _) =>
                   context.read<HomeCubit>().refreshContinueWatching(),
-              child: const HomePage(headerActions: [AuthHeaderAction()]),
+              child: const HomePage(
+                headerActions: [CatalogNavAction(), AuthHeaderAction()],
+              ),
             ),
           ),
+        ),
+        GoRoute(
+          path: AppRoutes.titles,
+          builder: (context, state) {
+            final type =
+                switch (state.uri.queryParameters[AppRoutes.typeParam]) {
+                  AppRoutes.typeMovie => TitleType.movie,
+                  AppRoutes.typeSeries => TitleType.series,
+                  _ => null,
+                };
+            return BlocProvider(
+              key: ValueKey('titles_${type?.name ?? 'all'}'),
+              create: (_) {
+                final cubit = _locator<TitlesCubit>();
+                unawaited(cubit.load(type: type));
+                return cubit;
+              },
+              child: TitlesPage(
+                type: type,
+                headerActions: const [CatalogNavAction(), AuthHeaderAction()],
+              ),
+            );
+          },
         ),
         GoRoute(
           path: AppRoutes.title,

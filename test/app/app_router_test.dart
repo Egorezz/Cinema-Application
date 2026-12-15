@@ -19,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 import '../helpers/fake_app_locator.dart';
 import '../helpers/fake_auth_repository.dart';
 import '../helpers/fake_home_repository.dart';
+import '../helpers/fake_titles_repository.dart';
 
 void main() {
   const user = AuthUser(id: 'u1', email: 'user@cinema.local');
@@ -34,6 +35,7 @@ void main() {
     String? recoveringUserId,
     String? foreignRecoveringUserId,
     FakeHomeRepository? home,
+    FakeTitlesRepository? titles,
   }) async {
     tester.view
       ..physicalSize = const Size(800, 1000)
@@ -50,6 +52,7 @@ void main() {
           recoveringUserId: recoveringUserId,
           foreignRecoveringUserId: foreignRecoveringUserId,
           homeRepository: home,
+          titlesRepository: titles,
         ).create(),
         initialLocation: location,
       ),
@@ -401,5 +404,66 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(home.continueWatchingCalls, greaterThan(callsAfterSignIn));
+  });
+
+  FakeTitlesRepository catalog() => FakeTitlesRepository(
+    titles: const [
+      HomeTitle(id: 1, type: TitleType.movie, title: 'Фильм 1'),
+      HomeTitle(id: 2, type: TitleType.movie, title: 'Фильм 2'),
+      HomeTitle(id: 3, type: TitleType.series, title: 'Сериал 3'),
+    ],
+  );
+
+  Finder card(int id) => find.byKey(Key('titles_item_$id'));
+
+  testWidgets('TC23: guest deep link /titles?type=series shows only series', (
+    tester,
+  ) async {
+    await pumpAt(tester, '/titles?type=series', titles: catalog());
+
+    expect(find.byKey(const Key('titles_page')), findsOneWidget);
+    expect(currentLocation(tester), '/titles?type=series');
+    expect(card(3), findsOneWidget);
+    expect(card(1), findsNothing);
+    expect(card(2), findsNothing);
+  });
+
+  testWidgets('TC24: unknown type shows all titles', (tester) async {
+    await pumpAt(tester, '/titles?type=bogus', titles: catalog());
+
+    expect(card(1), findsOneWidget);
+    expect(card(2), findsOneWidget);
+    expect(card(3), findsOneWidget);
+  });
+
+  testWidgets('TC25: switching type on /titles reloads the grid', (
+    tester,
+  ) async {
+    await pumpAt(tester, '/titles?type=series', titles: catalog());
+
+    routerOf(tester).go(AppRoutes.titlesLocation(type: AppRoutes.typeMovie));
+    await tester.pumpAndSettle();
+
+    expect(card(1), findsOneWidget);
+    expect(card(2), findsOneWidget);
+    expect(card(3), findsNothing);
+  });
+
+  testWidgets('TC26: home header has the catalog links', (tester) async {
+    await pumpAt(tester, AppRoutes.home);
+
+    expect(find.byKey(const Key('catalog_nav_series')), findsOneWidget);
+  });
+
+  testWidgets('TC29: a guest on /login goes home by tapping the header logo', (
+    tester,
+  ) async {
+    await pumpAt(tester, AppRoutes.login);
+
+    await tester.tap(find.byKey(const Key('home_logo_link')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('home_page')), findsOneWidget);
+    expect(currentLocation(tester), AppRoutes.home);
   });
 }

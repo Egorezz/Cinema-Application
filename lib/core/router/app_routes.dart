@@ -13,14 +13,23 @@ abstract final class AppRoutes {
   static const admin = '/admin';
 
   static const title = '/title/:id';
+  static const titles = '/titles';
 
   static const returnToParam = 'from';
+  static const typeParam = 'type';
+  static const typeMovie = 'movie';
+  static const typeSeries = 'series';
   static const seasonParam = 'season';
   static const timeParam = 't';
 
   static String titleLocation(int id, {int? season}) => Uri(
     path: '/title/$id',
     queryParameters: season == null ? null : {seasonParam: '$season'},
+  ).toString();
+
+  static String titlesLocation({String? type}) => Uri(
+    path: titles,
+    queryParameters: type == null ? null : {typeParam: type},
   ).toString();
 
   static String watchEpisodeLocation(int episodeId, {int? t}) => Uri(

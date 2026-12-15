@@ -1,5 +1,5 @@
 import 'package:cinema_app/core/ui/widgets/app_header_line.dart';
-import 'package:cinema_app/core/ui/widgets/app_logo.dart';
+import 'package:cinema_app/core/ui/widgets/home_logo_link.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// App header as a sliver. Without `actions` it hides on scroll down and
@@ -14,7 +14,7 @@ class AppSliverHeader extends StatelessWidget {
     this._leading,
   });
 
-  /// Defaults to [AppLogo].
+  /// Defaults to [HomeLogoLink].
   final Widget? _title;
   final List<Widget> _actions;
 
@@ -31,7 +31,7 @@ class AppSliverHeader extends StatelessWidget {
       pinned: _isPinned,
       floating: !_isPinned,
       snap: !_isPinned,
-      title: _title ?? const AppLogo(),
+      title: _title ?? const HomeLogoLink(),
       leading: _leading,
       actions: _actions,
       bottom: const AppHeaderLine(),

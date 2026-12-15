@@ -30,12 +30,16 @@ import 'package:cinema_app/features/auth/presentation/register/bloc/register_cub
 import 'package:cinema_app/features/auth/presentation/reset_password/bloc/reset_password_cubit.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
 import 'package:cinema_app/features/catalog/data/repositories/supabase_home_repository_impl.dart';
+import 'package:cinema_app/features/catalog/data/repositories/supabase_titles_repository_impl.dart';
 import 'package:cinema_app/features/catalog/domain/repositories/home_repository.dart';
+import 'package:cinema_app/features/catalog/domain/repositories/titles_repository.dart';
 import 'package:cinema_app/features/catalog/domain/usecases/get_catalog_genres.dart';
 import 'package:cinema_app/features/catalog/domain/usecases/get_continue_watching.dart';
 import 'package:cinema_app/features/catalog/domain/usecases/get_new_episodes.dart';
 import 'package:cinema_app/features/catalog/domain/usecases/get_popular_titles.dart';
+import 'package:cinema_app/features/catalog/domain/usecases/get_titles_page.dart';
 import 'package:cinema_app/features/catalog/presentation/home/bloc/home_cubit.dart';
+import 'package:cinema_app/features/catalog/presentation/titles/bloc/titles_cubit.dart';
 import 'package:get_it/get_it.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
@@ -57,7 +61,10 @@ class AppDependencies {
       ..registerSingleton<UserRoleRepository>(
         SupabaseUserRoleRepositoryImpl(client),
       )
-      ..registerSingleton<HomeRepository>(SupabaseHomeRepositoryImpl(client));
+      ..registerSingleton<HomeRepository>(SupabaseHomeRepositoryImpl(client))
+      ..registerSingleton<TitlesRepository>(
+        SupabaseTitlesRepositoryImpl(client),
+      );
   }
 
   void registerPlatform() {
@@ -206,6 +213,12 @@ class AppDependencies {
           getPopularTitles: _locator<GetPopularTitles>(),
           getCatalogGenres: _locator<GetCatalogGenres>(),
         ),
+      )
+      ..registerLazySingleton(
+        () => GetTitlesPage(repository: _locator<TitlesRepository>()),
+      )
+      ..registerFactory(
+        () => TitlesCubit(getTitlesPage: _locator<GetTitlesPage>()),
       );
   }
 }
