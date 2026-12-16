@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:ui_web' as ui_web;
 
 import 'package:cinema_app/features/player/data/engine/hls_interop.dart';
@@ -39,6 +40,8 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
     'loadstart',
   ];
   static const _viewType = 'cinema-player';
+  static const _nativeFullscreenMethod = 'webkitEnterFullscreen';
+  static final _appleMobileAgent = RegExp('iPhone|iPad|iPod');
   static final Map<String, HTMLVideoElement> _videos = {};
   static bool _isViewFactoryRegistered = false;
   static int _nextViewId = 0;
@@ -59,6 +62,13 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
 
   @override
   final String viewParams;
+
+  @override
+  bool get canControlVolume => !_isAppleTouchDevice;
+
+  @override
+  bool get canEnterNativeFullscreen =>
+      _isAppleTouchDevice && _video.has(_nativeFullscreenMethod);
 
   @override
   Stream<PlaybackSnapshot> get snapshots => _snapshots.stream;
@@ -100,6 +110,12 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
 
   @override
   void setMuted({required bool muted}) => _video.muted = muted;
+
+  @override
+  void enterNativeFullscreen() {
+    if (!canEnterNativeFullscreen) return;
+    _video.callMethod<JSAny?>(_nativeFullscreenMethod.toJS);
+  }
 
   @override
   Future<void> dispose() async {
@@ -149,6 +165,13 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
       _viewType,
       (int viewId, {Object? params}) => _videos[params] ?? HTMLDivElement(),
     );
+  }
+
+  static bool get _isAppleTouchDevice {
+    final userAgent = window.navigator.userAgent;
+    if (_appleMobileAgent.hasMatch(userAgent)) return true;
+    return userAgent.contains('Macintosh') &&
+        window.navigator.maxTouchPoints > 1;
   }
 
   void _configureVideo() {

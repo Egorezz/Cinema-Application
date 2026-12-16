@@ -33,6 +33,10 @@ class PlayerCubit extends Cubit<PlayerState> {
 
   Object get viewParams => _engine.viewParams;
 
+  bool get canControlVolume => _engine.canControlVolume;
+
+  bool get canEnterNativeFullscreen => _engine.canEnterNativeFullscreen;
+
   Future<void> load() async {
     _emit(state.copyWith(status: const PlayerLoading()));
     try {
@@ -83,6 +87,8 @@ class PlayerCubit extends Cubit<PlayerState> {
   }
 
   void toggleMute() => _engine.setMuted(muted: !state.playback.isMuted);
+
+  void enterNativeFullscreen() => _engine.enterNativeFullscreen();
 
   void _emit(PlayerState next) {
     if (isClosed) return;

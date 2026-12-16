@@ -18,6 +18,12 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
   Object get viewParams => viewType;
 
   @override
+  bool get canControlVolume => false;
+
+  @override
+  bool get canEnterNativeFullscreen => false;
+
+  @override
   Stream<PlaybackSnapshot> get snapshots => _snapshots.stream;
 
   @override
@@ -41,6 +47,9 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
 
   @override
   void setMuted({required bool muted}) {}
+
+  @override
+  void enterNativeFullscreen() {}
 
   @override
   Future<void> dispose() async {

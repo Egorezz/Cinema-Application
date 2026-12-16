@@ -8,4 +8,5 @@ abstract final class PlayerStrings {
   static const volume = 'Громкость';
   static const seek = 'Перемотка';
   static const back = 'Назад';
+  static const fullscreen = 'На весь экран';
 }

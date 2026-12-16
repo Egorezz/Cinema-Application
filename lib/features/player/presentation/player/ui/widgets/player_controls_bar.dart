@@ -60,12 +60,14 @@ class PlayerControlsBar extends StatelessWidget {
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: PlayerVolumeControl(
-                        volume: _playback.volume,
-                        isMuted: _playback.isMuted,
-                        onToggleMute: cubit.toggleMute,
-                        onVolumeChanged: cubit.setVolume,
-                      ),
+                      child: cubit.canControlVolume
+                          ? PlayerVolumeControl(
+                              volume: _playback.volume,
+                              isMuted: _playback.isMuted,
+                              onToggleMute: cubit.toggleMute,
+                              onVolumeChanged: cubit.setVolume,
+                            )
+                          : const SizedBox.shrink(),
                     ),
                   ),
                   Padding(
@@ -81,6 +83,13 @@ class PlayerControlsBar extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (cubit.canEnterNativeFullscreen)
+                    IconButton(
+                      key: const Key('player_fullscreen_button'),
+                      tooltip: PlayerStrings.fullscreen,
+                      onPressed: cubit.enterNativeFullscreen,
+                      icon: const Icon(Icons.fullscreen),
+                    ),
                 ],
               ),
             ],

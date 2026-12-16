@@ -21,7 +21,6 @@ class PlayerVolumeControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showSlider = Theme.of(context).platform != TargetPlatform.iOS;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -31,20 +30,19 @@ class PlayerVolumeControl extends StatelessWidget {
           onPressed: _onToggleMute,
           icon: Icon(_isSilent ? Icons.volume_off : Icons.volume_up),
         ),
-        if (showSlider)
-          Flexible(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _sliderWidth),
-              child: Semantics(
-                label: PlayerStrings.volume,
-                child: Slider(
-                  key: const Key('player_volume_slider'),
-                  value: _isMuted ? 0 : _volume.clamp(0, 1).toDouble(),
-                  onChanged: _onVolumeChanged,
-                ),
+        Flexible(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _sliderWidth),
+            child: Semantics(
+              label: PlayerStrings.volume,
+              child: Slider(
+                key: const Key('player_volume_slider'),
+                value: _isMuted ? 0 : _volume.clamp(0, 1).toDouble(),
+                onChanged: _onVolumeChanged,
               ),
             ),
           ),
+        ),
       ],
     );
   }

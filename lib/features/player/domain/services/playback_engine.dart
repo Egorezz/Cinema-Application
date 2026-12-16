@@ -7,6 +7,10 @@ abstract interface class PlaybackEngine {
 
   Object get viewParams;
 
+  bool get canControlVolume;
+
+  bool get canEnterNativeFullscreen;
+
   Stream<PlaybackSnapshot> get snapshots;
 
   Stream<PlayerPlaybackFailure> get failures;
@@ -22,6 +26,8 @@ abstract interface class PlaybackEngine {
   void setVolume(double volume);
 
   void setMuted({required bool muted});
+
+  void enterNativeFullscreen();
 
   Future<void> dispose();
 }

@@ -222,4 +222,11 @@ void main() {
     ],
     verify: (_) => expect(engine.playCalls, 0),
   );
+
+  test('TC27: enterNativeFullscreen delegates to the engine', () async {
+    final cubit = build()..enterNativeFullscreen();
+
+    expect(engine.nativeFullscreenCalls, 1);
+    await cubit.close();
+  });
 }

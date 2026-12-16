@@ -32,6 +32,9 @@ class FakePlaybackEngine implements PlaybackEngine {
   final List<double> volumes = [];
   final List<bool> mutes = [];
   Error? loadError;
+  bool canControlVolumeResult = true;
+  bool canEnterNativeFullscreenResult = false;
+  int nativeFullscreenCalls = 0;
   int playCalls = 0;
   int pauseCalls = 0;
   int disposeCalls = 0;
@@ -41,6 +44,12 @@ class FakePlaybackEngine implements PlaybackEngine {
 
   @override
   Object get viewParams => 'fake-player-0';
+
+  @override
+  bool get canControlVolume => canControlVolumeResult;
+
+  @override
+  bool get canEnterNativeFullscreen => canEnterNativeFullscreenResult;
 
   @override
   Stream<PlaybackSnapshot> get snapshots => snapshotController.stream;
@@ -69,6 +78,9 @@ class FakePlaybackEngine implements PlaybackEngine {
 
   @override
   void setMuted({required bool muted}) => mutes.add(muted);
+
+  @override
+  void enterNativeFullscreen() => nativeFullscreenCalls++;
 
   @override
   Future<void> dispose() async {
