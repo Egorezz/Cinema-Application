@@ -97,7 +97,7 @@ The player screen (`lib/features/player/`) plays the first source returned by `g
 
 hls.js is vendored, not loaded from a CDN: `web/vendor/hls/hls.min.js` (version 1.7.4) with its `LICENSE`. The script is injected on the first HLS playback, so other pages never download it. To update it, run `npm pack hls.js@<version>` in an empty temporary directory outside the repo, extract the archive and copy `package/dist/hls.min.js` and `package/LICENSE` into `web/vendor/hls/`, then update the version here. hls.js is not a dependency in `package.json`.
 
-On iOS Safari `video.volume` is read-only, so the player shows only the mute button there and hides the volume slider.
+On iPhone and iPad (also when iPadOS reports itself as a Mac) inline Safari ignores `video.volume`, and hardware buttons do not lift `muted`. There the player hides the volume slider and the mute button and shows a fullscreen button instead: it opens the native iOS player (`webkitEnterFullscreen()`), which has the system volume, mute and hardware-button control.
 
 ## Seed media and CORS (6.14)
 
