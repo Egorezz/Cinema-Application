@@ -15,4 +15,8 @@ abstract final class AppColors {
   static const header = Color(0xFF121214);
   static const onHeader = Color(0xFFFFFFFF);
   static const accent = Color(0xFFE53935);
+  static const playerBackground = Color(0xFF000000);
+  static const onPlayer = Color(0xFFFFFFFF);
+  static const playerScrim = Color(0xB3000000);
+  static const playerScrimClear = Color(0x00000000);
 }
