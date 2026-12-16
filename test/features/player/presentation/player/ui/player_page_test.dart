@@ -31,6 +31,7 @@ void main() {
   setUp(() {
     cubit = _MockPlayerCubit();
     when(() => cubit.viewType).thenReturn('fake-player');
+    when(() => cubit.viewParams).thenReturn('fake-player-0');
     when(() => cubit.togglePlay()).thenAnswer((_) async {});
     when(() => cubit.load()).thenAnswer((_) async {});
   });
@@ -39,8 +40,9 @@ void main() {
     WidgetTester tester,
     PlayerState state, {
     TargetPlatform platform = TargetPlatform.android,
+    Stream<PlayerState> updates = const Stream<PlayerState>.empty(),
   }) async {
-    whenListen(cubit, const Stream<PlayerState>.empty(), initialState: state);
+    whenListen(cubit, updates, initialState: state);
     await tester.pumpWidget(
       MaterialApp(
         key: UniqueKey(),
@@ -154,5 +156,21 @@ void main() {
     await pumpPage(tester, readyState);
 
     expect(volumeSlider, findsOneWidget);
+  });
+
+  testWidgets('TC25: playback updates refresh the controls while the page '
+      'keeps its status', (tester) async {
+    await pumpPage(
+      tester,
+      readyState,
+      updates: Stream.value(
+        readyState.copyWith(
+          playback: playback.copyWith(position: const Duration(seconds: 70)),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('1:10 / 1:02:05'), findsOneWidget);
   });
 }

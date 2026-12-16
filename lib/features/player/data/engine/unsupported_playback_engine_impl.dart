@@ -15,6 +15,9 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
   String get viewType => 'cinema-player-unsupported';
 
   @override
+  Object get viewParams => viewType;
+
+  @override
   Stream<PlaybackSnapshot> get snapshots => _snapshots.stream;
 
   @override

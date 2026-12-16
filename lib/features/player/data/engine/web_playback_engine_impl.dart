@@ -14,12 +14,10 @@ import 'package:web/web.dart';
 
 class PlatformPlaybackEngineImpl implements PlaybackEngine {
   PlatformPlaybackEngineImpl({this._loader = const HlsScriptLoader()})
-    : viewType = 'cinema-player-${_nextViewId++}' {
+    : viewParams = 'cinema-player-${_nextViewId++}' {
     _configureVideo();
-    ui_web.platformViewRegistry.registerViewFactory(
-      viewType,
-      (int viewId) => _video,
-    );
+    _registerViewFactory();
+    _videos[viewParams] = _video;
     _listen();
   }
 
@@ -40,6 +38,9 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
     'volumechange',
     'loadstart',
   ];
+  static const _viewType = 'cinema-player';
+  static final Map<String, HTMLVideoElement> _videos = {};
+  static bool _isViewFactoryRegistered = false;
   static int _nextViewId = 0;
 
   final HlsScriptLoader _loader;
@@ -54,7 +55,10 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
   bool _disposed = false;
 
   @override
-  final String viewType;
+  String get viewType => _viewType;
+
+  @override
+  final String viewParams;
 
   @override
   Stream<PlaybackSnapshot> get snapshots => _snapshots.stream;
@@ -105,6 +109,7 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
       _video.removeEventListener(key, value);
     }
     _listeners.clear();
+    _videos.remove(viewParams);
     _video.removeEventListener('error', _errorListener);
     _destroyHls();
     _video
@@ -135,6 +140,15 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
     } else {
       _fail();
     }
+  }
+
+  static void _registerViewFactory() {
+    if (_isViewFactoryRegistered) return;
+    _isViewFactoryRegistered = true;
+    ui_web.platformViewRegistry.registerViewFactory(
+      _viewType,
+      (int viewId, {Object? params}) => _videos[params] ?? HTMLDivElement(),
+    );
   }
 
   void _configureVideo() {
@@ -200,7 +214,7 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
       isBuffering: _isBuffering,
       position: position,
       duration: _seconds(_video.duration),
-      bufferedEnd: _bufferedEnd(position),
+      bufferedEnd: _bufferedEnd(),
       volume: _video.volume,
       isMuted: _video.muted,
     );
@@ -209,7 +223,7 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
     _snapshots.add(next);
   }
 
-  Duration _bufferedEnd(Duration position) {
+  Duration _bufferedEnd() {
     final ranges = _video.buffered;
     final current = _video.currentTime;
     for (var i = 0; i < ranges.length; i++) {
@@ -217,7 +231,7 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
         return _seconds(ranges.end(i));
       }
     }
-    return position;
+    return _seconds(current);
   }
 
   Duration _seconds(num value) {

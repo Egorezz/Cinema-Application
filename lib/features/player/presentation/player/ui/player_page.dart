@@ -14,6 +14,7 @@ class PlayerPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<PlayerCubit, PlayerState>(
+      buildWhen: (previous, current) => previous.status != current.status,
       builder: (context, state) {
         final isReady = state.status is PlayerReady;
         return Scaffold(
@@ -26,7 +27,7 @@ class PlayerPage extends StatelessWidget {
                 PlayerLoading() => const Center(
                   child: CircularProgressIndicator(key: Key('player_loading')),
                 ),
-                PlayerReady() => PlayerPlaybackView(playback: state.playback),
+                PlayerReady() => const PlayerPlaybackView(),
                 PlayerNoSources() => const EmptyView(
                   title: PlayerStrings.noSources,
                 ),

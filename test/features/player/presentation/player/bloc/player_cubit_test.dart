@@ -209,4 +209,17 @@ void main() {
 
     expect(engine.disposeCalls, 1);
   });
+
+  blocTest<PlayerCubit, PlayerState>(
+    'TC24: an unexpected engine error shows failed with retry instead of '
+    'an endless spinner',
+    setUp: () => engine.loadError = StateError('interop'),
+    build: build,
+    act: (cubit) => cubit.load(),
+    expect: () => const [
+      PlayerState(),
+      PlayerState(status: PlayerFailed(PlayerUnknownFailure())),
+    ],
+    verify: (_) => expect(engine.playCalls, 0),
+  );
 }

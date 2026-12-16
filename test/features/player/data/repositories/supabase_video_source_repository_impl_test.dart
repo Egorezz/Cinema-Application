@@ -87,18 +87,29 @@ void main() {
     expect(lastParams(), {'p_title_id': 3});
   });
 
-  test('TC2: a PostgrestException maps to PlayerUnknownFailure, any other '
-      'error to PlayerNetworkFailure', () async {
-    stubRpc(() => Future.error(const sb.PostgrestException(message: 'denied')));
-    await expectLater(
-      repository.sources(const EpisodeTarget(1)),
-      throwsA(isA<PlayerUnknownFailure>()),
-    );
+  test(
+    'TC2: a PostgrestException or a malformed response maps to '
+    'PlayerUnknownFailure, a transport error to PlayerNetworkFailure',
+    () async {
+      stubRpc(
+        () => Future.error(const sb.PostgrestException(message: 'denied')),
+      );
+      await expectLater(
+        repository.sources(const EpisodeTarget(1)),
+        throwsA(isA<PlayerUnknownFailure>()),
+      );
 
-    stubRpc(() => Future.error(Exception('offline')));
-    await expectLater(
-      repository.sources(const EpisodeTarget(1)),
-      throwsA(isA<PlayerNetworkFailure>()),
-    );
-  });
+      stubRpc(() => Future.error(TypeError()));
+      await expectLater(
+        repository.sources(const EpisodeTarget(1)),
+        throwsA(isA<PlayerUnknownFailure>()),
+      );
+
+      stubRpc(() => Future.error(Exception('offline')));
+      await expectLater(
+        repository.sources(const EpisodeTarget(1)),
+        throwsA(isA<PlayerNetworkFailure>()),
+      );
+    },
+  );
 }

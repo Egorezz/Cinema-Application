@@ -5,7 +5,9 @@ class PlayerFailureMapper {
   const PlayerFailureMapper();
 
   PlayerFailure fromRequestError(Object error) => switch (error) {
-    sb.PostgrestException() => const PlayerUnknownFailure(),
+    sb.PostgrestException() ||
+    Error() ||
+    FormatException() => const PlayerUnknownFailure(),
     _ => const PlayerNetworkFailure(),
   };
 }

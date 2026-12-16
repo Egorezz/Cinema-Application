@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer';
 
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/domain/failures/player_failure.dart';
@@ -30,6 +31,8 @@ class PlayerCubit extends Cubit<PlayerState> {
 
   String get viewType => _engine.viewType;
 
+  Object get viewParams => _engine.viewParams;
+
   Future<void> load() async {
     _emit(state.copyWith(status: const PlayerLoading()));
     try {
@@ -45,6 +48,14 @@ class PlayerCubit extends Cubit<PlayerState> {
       await _engine.play();
     } on PlayerFailure catch (failure) {
       _emit(state.copyWith(status: PlayerFailed(failure)));
+    } on Object catch (error, stackTrace) {
+      log(
+        'player load failed',
+        name: 'player',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      _emit(state.copyWith(status: const PlayerFailed(PlayerUnknownFailure())));
     }
   }
 

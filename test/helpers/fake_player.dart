@@ -31,6 +31,7 @@ class FakePlaybackEngine implements PlaybackEngine {
   final List<Duration> seeks = [];
   final List<double> volumes = [];
   final List<bool> mutes = [];
+  Error? loadError;
   int playCalls = 0;
   int pauseCalls = 0;
   int disposeCalls = 0;
@@ -39,13 +40,20 @@ class FakePlaybackEngine implements PlaybackEngine {
   String get viewType => 'fake-player';
 
   @override
+  Object get viewParams => 'fake-player-0';
+
+  @override
   Stream<PlaybackSnapshot> get snapshots => snapshotController.stream;
 
   @override
   Stream<PlayerPlaybackFailure> get failures => failureController.stream;
 
   @override
-  Future<void> load(VideoSource source) async => loaded.add(source);
+  Future<void> load(VideoSource source) async {
+    loaded.add(source);
+    final error = loadError;
+    if (error != null) throw error;
+  }
 
   @override
   Future<void> play() async => playCalls++;

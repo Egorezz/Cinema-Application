@@ -5,6 +5,8 @@ import 'package:cinema_app/features/player/domain/failures/player_failure.dart';
 abstract interface class PlaybackEngine {
   String get viewType;
 
+  Object get viewParams;
+
   Stream<PlaybackSnapshot> get snapshots;
 
   Stream<PlayerPlaybackFailure> get failures;
