@@ -114,7 +114,12 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
   @override
   void enterNativeFullscreen() {
     if (!canEnterNativeFullscreen) return;
-    _video.callMethod<JSAny?>(_nativeFullscreenMethod.toJS);
+    if (_video.readyState < HTMLMediaElement.HAVE_METADATA) return;
+    try {
+      _video.callMethod<JSAny?>(_nativeFullscreenMethod.toJS);
+    } on Object catch (error) {
+      log('native fullscreen was not opened: $error', name: 'player');
+    }
   }
 
   @override
