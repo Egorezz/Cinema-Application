@@ -36,6 +36,8 @@ void main() {
     when(() => cubit.canEnterNativeFullscreen).thenReturn(false);
     when(() => cubit.togglePlay()).thenAnswer((_) async {});
     when(() => cubit.load()).thenAnswer((_) async {});
+    when(() => cubit.seekBackward()).thenAnswer((_) {});
+    when(() => cubit.seekForward()).thenAnswer((_) {});
   });
 
   Future<void> pumpPage(
@@ -69,7 +71,13 @@ void main() {
     expect(slider.value, 65);
     expect(slider.max, 3725);
     expect(slider.secondaryTrackValue, 100);
-    expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('player_play_button')),
+        matching: find.byIcon(Icons.play_arrow),
+      ),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('player_buffering')), findsNothing);
 
     await pumpPage(
@@ -80,25 +88,194 @@ void main() {
     expect(find.byKey(const Key('player_buffering')), findsOneWidget);
   });
 
-  testWidgets('TC13: touch and mouse on play button and video area toggle '
-      'play; mute button toggles mute', (tester) async {
+  Offset besideCenterControls(WidgetTester tester) {
+    final area = tester.getRect(find.byKey(const Key('player_video_area')));
+    return Offset(area.left + area.width / 8, area.center.dy);
+  }
+
+  testWidgets('TC13: mouse on the play button and the video area toggles '
+      'play, touch toggles play only on the button; mute button toggles '
+      'mute', (tester) async {
     await pumpPage(tester, readyState);
     final playButton = find.byKey(const Key('player_play_button'));
-    final videoArea = find.byKey(const Key('player_video_area'));
+    final videoPoint = besideCenterControls(tester);
 
-    for (final kind in const [
-      PointerDeviceKind.touch,
-      PointerDeviceKind.mouse,
-    ]) {
-      await tester.tap(playButton, kind: kind);
-      await tester.tap(videoArea, kind: kind);
-      await tester.pump();
-    }
+    await tester.tap(playButton, kind: PointerDeviceKind.mouse);
+    await tester.tapAt(videoPoint, kind: PointerDeviceKind.mouse);
+
+    verify(() => cubit.togglePlay()).called(2);
+
+    await tester.tap(playButton);
+    await tester.tapAt(videoPoint);
+    await tester.pump(kDoubleTapTimeout);
+    await tester.pump();
+
+    verify(() => cubit.togglePlay()).called(1);
+
     await tester.tap(find.byKey(const Key('player_mute_button')));
 
-    verify(() => cubit.togglePlay()).called(4);
     verify(() => cubit.toggleMute()).called(1);
   });
+
+  testWidgets('TC36: centre controls are visible on open, the centre play '
+      'button toggles play, a touch tap on the video hides and shows them, the '
+      'bottom bar has no ±10 buttons', (tester) async {
+    final centerPlay = find.byKey(const Key('player_center_play_button'));
+    final rewind = find.byKey(const Key('player_rewind_button'));
+    final forward = find.byKey(const Key('player_forward_button'));
+    await pumpPage(tester, readyState);
+
+    expect(centerPlay, findsOneWidget);
+    expect(rewind, findsOneWidget);
+    expect(forward, findsOneWidget);
+    for (final button in [rewind, forward]) {
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('player_controls')),
+          matching: button,
+        ),
+        findsNothing,
+      );
+    }
+
+    await tester.tap(centerPlay);
+
+    verify(() => cubit.togglePlay()).called(1);
+
+    final videoPoint = besideCenterControls(tester);
+    await tester.tapAt(videoPoint);
+    await tester.pump(kDoubleTapTimeout);
+    await tester.pump();
+
+    expect(centerPlay, findsNothing);
+    expect(rewind, findsNothing);
+
+    await tester.tapAt(videoPoint);
+    await tester.pump(kDoubleTapTimeout);
+    await tester.pump();
+
+    expect(centerPlay, findsOneWidget);
+    verifyNever(() => cubit.togglePlay());
+  });
+
+  testWidgets('TC30: centre ±10 buttons seek with mouse and touch and show a '
+      'hint '
+      'that restarts on each tap and hides 800 ms after the last one', (
+    tester,
+  ) async {
+    const halfHint = Duration(milliseconds: 500);
+    final backwardHint = find.text(PlayerStrings.seekBackwardHint);
+    final forwardHint = find.text(PlayerStrings.seekForwardHint);
+    await pumpPage(tester, readyState);
+
+    await tester.tap(
+      find.byKey(const Key('player_rewind_button')),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+
+    verify(() => cubit.seekBackward()).called(1);
+    expect(backwardHint, findsOneWidget);
+
+    await tester.pump(halfHint);
+    await tester.tap(find.byKey(const Key('player_forward_button')));
+    await tester.pump();
+
+    verify(() => cubit.seekForward()).called(1);
+    expect(forwardHint, findsOneWidget);
+    expect(backwardHint, findsNothing);
+
+    await tester.pump(halfHint);
+
+    expect(forwardHint, findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byKey(const Key('player_seek_hint')), findsNothing);
+  });
+
+  testWidgets('TC38: while the duration is unknown the ±10 buttons and the '
+      'double-tap neither seek nor show the hint', (tester) async {
+    await pumpPage(
+      tester,
+      readyState.copyWith(playback: playback.copyWith(duration: Duration.zero)),
+    );
+    final area = tester.getRect(find.byKey(const Key('player_video_area')));
+    final rightSide = Offset(area.right - area.width / 8, area.center.dy);
+
+    await tester.tap(find.byKey(const Key('player_forward_button')));
+    await tester.pump();
+    await tester.tapAt(rightSide);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(rightSide);
+    await tester.pump();
+
+    verifyNever(() => cubit.seekForward());
+    expect(find.byKey(const Key('player_seek_hint')), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('TC35: touch double-tap on the video halves seeks ∓10 s with a '
+      'hint and does not toggle play', (tester) async {
+    await pumpPage(tester, readyState);
+    final area = tester.getRect(find.byKey(const Key('player_video_area')));
+
+    Future<void> doubleTapAt(Offset position) async {
+      await tester.tapAt(position);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tapAt(position);
+      await tester.pump();
+    }
+
+    await doubleTapAt(Offset(area.left + area.width / 4, area.center.dy));
+
+    verify(() => cubit.seekBackward()).called(1);
+    expect(find.text(PlayerStrings.seekBackwardHint), findsOneWidget);
+
+    await tester.pump(kDoubleTapTimeout);
+    await doubleTapAt(Offset(area.right - area.width / 4, area.center.dy));
+
+    verify(() => cubit.seekForward()).called(1);
+    expect(find.text(PlayerStrings.seekForwardHint), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 1));
+
+    verifyNever(() => cubit.togglePlay());
+  });
+
+  for (final size in const [Size(390, 844), Size(844, 390)]) {
+    testWidgets('TC37: a phone screen (${size.width.toInt()}x'
+        '${size.height.toInt()}) has no ±10 buttons and no volume slider, '
+        'keeps the centre play, mute and touch double-tap seek', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpPage(tester, readyState);
+
+      expect(find.byKey(const Key('player_rewind_button')), findsNothing);
+      expect(find.byKey(const Key('player_forward_button')), findsNothing);
+      expect(volumeSlider, findsNothing);
+      expect(
+        find.byKey(const Key('player_center_play_button')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('player_mute_button')), findsOneWidget);
+
+      final area = tester.getRect(find.byKey(const Key('player_video_area')));
+      final rightSide = Offset(area.right - area.width / 8, area.center.dy);
+      await tester.tapAt(rightSide);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tapAt(rightSide);
+      await tester.pump();
+
+      verify(() => cubit.seekForward()).called(1);
+      expect(find.text(PlayerStrings.seekForwardHint), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
 
   for (final kind in const [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
     testWidgets('TC14: dragging the seek slider (${kind.name}) seeks once on '

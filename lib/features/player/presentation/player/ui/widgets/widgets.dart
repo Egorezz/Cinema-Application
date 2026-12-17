@@ -1,7 +1,11 @@
 export 'player_back_button.dart';
 export 'player_buffering_overlay.dart';
+export 'player_center_controls.dart';
 export 'player_controls_bar.dart';
 export 'player_playback_view.dart';
 export 'player_seek_bar.dart';
+export 'player_seek_hint.dart';
 export 'player_surface.dart';
+export 'player_video_gestures.dart';
 export 'player_volume_control.dart';
+export 'seek_direction.dart';

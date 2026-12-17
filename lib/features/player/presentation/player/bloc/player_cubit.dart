@@ -24,6 +24,8 @@ class PlayerCubit extends Cubit<PlayerState> {
     ];
   }
 
+  static const seekStep = Duration(seconds: 10);
+
   final PlayerTarget _target;
   final GetVideoSources _getVideoSources;
   final PlaybackEngine _engine;
@@ -79,6 +81,10 @@ class PlayerCubit extends Cubit<PlayerState> {
         : (position > duration ? duration : position);
     _engine.seek(clamped);
   }
+
+  void seekBackward() => seek(state.playback.position - seekStep);
+
+  void seekForward() => seek(state.playback.position + seekStep);
 
   void setVolume(double volume) {
     final clamped = volume.clamp(0, 1).toDouble();

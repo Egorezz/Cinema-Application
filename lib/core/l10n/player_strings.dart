@@ -9,4 +9,8 @@ abstract final class PlayerStrings {
   static const seek = 'Перемотка';
   static const back = 'Назад';
   static const fullscreen = 'На весь экран';
+  static const seekBackward = 'Назад на 10 секунд';
+  static const seekForward = 'Вперёд на 10 секунд';
+  static const seekBackwardHint = '−10 сек';
+  static const seekForwardHint = '+10 сек';
 }
