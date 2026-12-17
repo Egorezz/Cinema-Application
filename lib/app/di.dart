@@ -41,9 +41,11 @@ import 'package:cinema_app/features/catalog/domain/usecases/get_titles_page.dart
 import 'package:cinema_app/features/catalog/presentation/home/bloc/home_cubit.dart';
 import 'package:cinema_app/features/catalog/presentation/titles/bloc/titles_cubit.dart';
 import 'package:cinema_app/features/player/data/engine/playback_engine_impl.dart';
+import 'package:cinema_app/features/player/data/fullscreen/fullscreen_service_impl.dart';
 import 'package:cinema_app/features/player/data/repositories/supabase_video_source_repository_impl.dart';
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/domain/repositories/video_source_repository.dart';
+import 'package:cinema_app/features/player/domain/services/fullscreen_service.dart';
 import 'package:cinema_app/features/player/domain/services/playback_engine.dart';
 import 'package:cinema_app/features/player/domain/usecases/get_video_sources.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
@@ -90,7 +92,8 @@ class AppDependencies {
         PlatformRecoveryMarkerRepositoryImpl(),
       )
       ..registerSingleton<Clock>(const Clock())
-      ..registerFactory<PlaybackEngine>(PlatformPlaybackEngineImpl.new);
+      ..registerFactory<PlaybackEngine>(PlatformPlaybackEngineImpl.new)
+      ..registerFactory<FullscreenService>(PlatformFullscreenServiceImpl.new);
   }
 
   Future<void> claimRecoveryLaunch({required Uri launchUri}) =>
@@ -265,6 +268,7 @@ class AppDependencies {
           target: target,
           getVideoSources: _locator<GetVideoSources>(),
           engine: _locator<PlaybackEngine>(),
+          fullscreen: _locator<FullscreenService>(),
         ),
       );
   }

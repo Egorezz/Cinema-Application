@@ -3,6 +3,7 @@ import 'dart:developer';
 
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/domain/failures/player_failure.dart';
+import 'package:cinema_app/features/player/domain/services/fullscreen_service.dart';
 import 'package:cinema_app/features/player/domain/services/playback_engine.dart';
 import 'package:cinema_app/features/player/domain/usecases/get_video_sources.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_state.dart';
@@ -13,6 +14,7 @@ class PlayerCubit extends Cubit<PlayerState> {
     required this._target,
     required this._getVideoSources,
     required this._engine,
+    required this._fullscreen,
   }) : super(const PlayerState()) {
     _subscriptions = [
       _engine.snapshots.listen(
@@ -20,6 +22,9 @@ class PlayerCubit extends Cubit<PlayerState> {
       ),
       _engine.failures.listen(
         (failure) => _emit(state.copyWith(status: PlayerFailed(failure))),
+      ),
+      _fullscreen.changes.listen(
+        (isFullscreen) => _emit(state.copyWith(isFullscreen: isFullscreen)),
       ),
     ];
   }
@@ -29,6 +34,7 @@ class PlayerCubit extends Cubit<PlayerState> {
   final PlayerTarget _target;
   final GetVideoSources _getVideoSources;
   final PlaybackEngine _engine;
+  final FullscreenService _fullscreen;
   late final List<StreamSubscription<Object>> _subscriptions;
 
   String get viewType => _engine.viewType;
@@ -37,7 +43,8 @@ class PlayerCubit extends Cubit<PlayerState> {
 
   bool get canControlVolume => _engine.canControlVolume;
 
-  bool get canEnterNativeFullscreen => _engine.canEnterNativeFullscreen;
+  bool get canToggleFullscreen =>
+      _engine.canEnterNativeFullscreen || _fullscreen.isSupported;
 
   Future<void> load() async {
     _emit(state.copyWith(status: const PlayerLoading()));
@@ -94,7 +101,17 @@ class PlayerCubit extends Cubit<PlayerState> {
 
   void toggleMute() => _engine.setMuted(muted: !state.playback.isMuted);
 
-  void enterNativeFullscreen() => _engine.enterNativeFullscreen();
+  Future<void> toggleFullscreen() async {
+    if (_engine.canEnterNativeFullscreen) {
+      _engine.enterNativeFullscreen();
+      return;
+    }
+    if (_fullscreen.isFullscreen) {
+      await _fullscreen.exit();
+      return;
+    }
+    await _fullscreen.enter();
+  }
 
   void _emit(PlayerState next) {
     if (isClosed) return;
@@ -103,10 +120,12 @@ class PlayerCubit extends Cubit<PlayerState> {
 
   @override
   Future<void> close() async {
+    if (_fullscreen.isFullscreen) await _fullscreen.exit();
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }
     await _engine.dispose();
+    await _fullscreen.dispose();
     await super.close();
   }
 }

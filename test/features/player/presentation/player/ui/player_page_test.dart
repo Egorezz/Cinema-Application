@@ -33,7 +33,8 @@ void main() {
     when(() => cubit.viewType).thenReturn('fake-player');
     when(() => cubit.viewParams).thenReturn('fake-player-0');
     when(() => cubit.canControlVolume).thenReturn(true);
-    when(() => cubit.canEnterNativeFullscreen).thenReturn(false);
+    when(() => cubit.canToggleFullscreen).thenReturn(false);
+    when(() => cubit.toggleFullscreen()).thenAnswer((_) async {});
     when(() => cubit.togglePlay()).thenAnswer((_) async {});
     when(() => cubit.load()).thenAnswer((_) async {});
     when(() => cubit.seekBackward()).thenAnswer((_) {});
@@ -340,18 +341,52 @@ void main() {
     expect(muteButton, findsOneWidget);
   });
 
-  testWidgets('TC26: the fullscreen button is shown only when native '
-      'fullscreen is available and opens it', (tester) async {
+  testWidgets('TC26: the fullscreen button is shown only when fullscreen '
+      'can be toggled and toggles it', (tester) async {
     final fullscreenButton = find.byKey(const Key('player_fullscreen_button'));
     await pumpPage(tester, readyState);
 
     expect(fullscreenButton, findsNothing);
 
-    when(() => cubit.canEnterNativeFullscreen).thenReturn(true);
+    when(() => cubit.canToggleFullscreen).thenReturn(true);
     await pumpPage(tester, readyState);
     await tester.tap(fullscreenButton);
 
-    verify(() => cubit.enterNativeFullscreen()).called(1);
+    verify(() => cubit.toggleFullscreen()).called(1);
+  });
+
+  testWidgets('TC43: the fullscreen button shows the exit icon and tooltip '
+      'in fullscreen and the enter ones otherwise', (tester) async {
+    final fullscreenButton = find.byKey(const Key('player_fullscreen_button'));
+    when(() => cubit.canToggleFullscreen).thenReturn(true);
+
+    await pumpPage(tester, readyState.copyWith(isFullscreen: true));
+
+    expect(
+      find.descendant(
+        of: fullscreenButton,
+        matching: find.byIcon(Icons.fullscreen_exit),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<IconButton>(fullscreenButton).tooltip,
+      PlayerStrings.exitFullscreen,
+    );
+
+    await pumpPage(tester, readyState);
+
+    expect(
+      find.descendant(
+        of: fullscreenButton,
+        matching: find.byIcon(Icons.fullscreen),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<IconButton>(fullscreenButton).tooltip,
+      PlayerStrings.fullscreen,
+    );
   });
 
   testWidgets('TC25: playback updates refresh the controls while the page '

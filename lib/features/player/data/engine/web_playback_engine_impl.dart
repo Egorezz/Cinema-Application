@@ -6,6 +6,7 @@ import 'dart:ui_web' as ui_web;
 
 import 'package:cinema_app/features/player/data/engine/hls_interop.dart';
 import 'package:cinema_app/features/player/data/engine/hls_script_loader.dart';
+import 'package:cinema_app/features/player/data/platform/apple_touch_device.dart';
 import 'package:cinema_app/features/player/domain/entities/playback_snapshot.dart';
 import 'package:cinema_app/features/player/domain/entities/video_format.dart';
 import 'package:cinema_app/features/player/domain/entities/video_source.dart';
@@ -41,7 +42,6 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
   ];
   static const _viewType = 'cinema-player';
   static const _nativeFullscreenMethod = 'webkitEnterFullscreen';
-  static final _appleMobileAgent = RegExp('iPhone|iPad|iPod');
   static final Map<String, HTMLVideoElement> _videos = {};
   static bool _isViewFactoryRegistered = false;
   static int _nextViewId = 0;
@@ -64,11 +64,11 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
   final String viewParams;
 
   @override
-  bool get canControlVolume => !_isAppleTouchDevice;
+  bool get canControlVolume => !AppleTouchDevice.isDetected;
 
   @override
   bool get canEnterNativeFullscreen =>
-      _isAppleTouchDevice && _video.has(_nativeFullscreenMethod);
+      AppleTouchDevice.isDetected && _video.has(_nativeFullscreenMethod);
 
   @override
   Stream<PlaybackSnapshot> get snapshots => _snapshots.stream;
@@ -170,13 +170,6 @@ class PlatformPlaybackEngineImpl implements PlaybackEngine {
       _viewType,
       (int viewId, {Object? params}) => _videos[params] ?? HTMLDivElement(),
     );
-  }
-
-  static bool get _isAppleTouchDevice {
-    final userAgent = window.navigator.userAgent;
-    if (_appleMobileAgent.hasMatch(userAgent)) return true;
-    return userAgent.contains('Macintosh') &&
-        window.navigator.maxTouchPoints > 1;
   }
 
   void _configureVideo() {

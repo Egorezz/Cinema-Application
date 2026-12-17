@@ -34,19 +34,23 @@ class PlayerState extends Equatable {
   const PlayerState({
     this.status = const PlayerLoading(),
     this.playback = const PlaybackSnapshot(),
+    this.isFullscreen = false,
   });
 
   final PlayerViewStatus status;
   final PlaybackSnapshot playback;
+  final bool isFullscreen;
 
   PlayerState copyWith({
     PlayerViewStatus? status,
     PlaybackSnapshot? playback,
+    bool? isFullscreen,
   }) => PlayerState(
     status: status ?? this.status,
     playback: playback ?? this.playback,
+    isFullscreen: isFullscreen ?? this.isFullscreen,
   );
 
   @override
-  List<Object?> get props => [status, playback];
+  List<Object?> get props => [status, playback, isFullscreen];
 }
