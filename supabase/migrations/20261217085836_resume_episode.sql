@@ -7,15 +7,19 @@
 --      first: a special (season 0) counts only if the caller has no regular-season rows, so watching a special
 --      never moves the resume point away from the regular seasons;
 --   3. latest not finished → that episode at its saved position (is_continuation = true);
---   4. latest finished → next episode in the same group as get_next_episode (specials / regular seasons are
---      separate groups), crossing season boundaries, at the caller's saved position on it if that row exists
+--   4. latest finished → next aired episode in the same group as get_next_episode (specials / regular seasons
+--      are separate groups), crossing season boundaries, at the caller's saved position on it if that row exists
 --      and is not finished, else 0 (is_continuation = true);
---   5. fallback → first episode, regular seasons before specials, position 0 (is_continuation = false).
--- air_date is returned as stored (null / future allowed): the client decides how to show unaired episodes.
+--   5. latest finished, later episodes exist but none has aired yet (ongoing series) → the latest finished
+--      episode itself at 0 (is_continuation = true), so the button never points to an episode without video;
+--   6. fallback (no progress / whole group finished) → first episode, regular seasons before specials,
+--      position 0 (is_continuation = false).
+-- Aired = air_date <= current UTC date (same rule as get_new_episodes); a null air_date counts as not aired.
+-- Only the fallback may return an unaired episode (a series whose first episode has not aired yet).
 --
 -- security invoker: reads only the caller's own progress (owner RLS); user_id is filtered explicitly as well.
 -- anon has no SELECT on watch_progress and privileges are checked for every referenced table, so the anon
--- path is a separate statement that never references watch_progress (step 5 only).
+-- path is a separate statement that never references watch_progress (step 6 only).
 -- get_next_episode is not called (plain SQL function call is not inlinable here); its group logic is repeated.
 create or replace function public.get_resume_episode(p_title_id bigint)
 returns table (
@@ -84,10 +88,21 @@ begin
        left join public.watch_progress w on w.episode_id = x.ep_id
                                         and w.user_id = (select auth.uid())
       where l.l_finished
+        and x.ep_air_date <= (now() at time zone 'utc')::date
       order by x.ep_season, x.ep_number
       limit 1)
     union all
-    (select 3, x.ep_id, x.ep_season, x.ep_number, x.ep_air_date, 0, false
+    select 3, x.ep_id, x.ep_season, x.ep_number, x.ep_air_date, 0, true
+      from latest l
+      join eps x on x.ep_id = l.l_ep_id
+     where l.l_finished
+       and exists (
+         select 1 from eps n
+          where (n.ep_season = 0) = (l.l_season = 0)
+            and (n.ep_season, n.ep_number) > (l.l_season, l.l_number)
+       )
+    union all
+    (select 4, x.ep_id, x.ep_season, x.ep_number, x.ep_air_date, 0, false
        from eps x
       order by (x.ep_season = 0), x.ep_season, x.ep_number
       limit 1)
@@ -103,4 +118,4 @@ revoke execute on function public.get_resume_episode(bigint) from public, anon, 
 grant execute on function public.get_resume_episode(bigint) to anon, authenticated;
 
 comment on function public.get_resume_episode(bigint) is
-  'Title page «Смотреть / Продолжить»: episode to open for the caller and the second to seek to. Latest own progress row (regular seasons before specials): unfinished → it; finished → next episode (specials separate) at its saved unfinished position or 0; otherwise first episode (is_continuation = false). 0 rows for unknown / unpublished / movie titles.';
+  'Title page «Смотреть / Продолжить»: episode to open for the caller and the second to seek to. Latest own progress row (regular seasons before specials): unfinished → it; finished → next aired episode (specials separate) at its saved unfinished position or 0, or the finished episode itself if later ones have not aired; otherwise first episode (is_continuation = false). 0 rows for unknown / unpublished / movie titles.';

@@ -105,13 +105,13 @@ set local role authenticated;
 
 select results_eq(
   $$select * from public.get_resume_episode((select id from r51 where k = 't:R51 X'))$$,
-  $$select episode_id, season_number, episode_number, air_date, 0, true from r51_expected where k = 'e:R51 X s2e2'$$,
-  'TC5: finished S2E1 → S2E2 with its future air_date'
+  $$select episode_id, season_number, episode_number, air_date, 0, true from r51_expected where k = 'e:R51 X s2e1'$$,
+  'TC5: finished S2E1, next S2E2 airs in the future → the finished S2E1 at 0, continuation'
 );
 select results_eq(
   $$select * from public.get_resume_episode((select id from r51 where k = 't:R51 N'))$$,
-  $$select episode_id, season_number, episode_number, null::date, 0, true from r51_expected where k = 'e:R51 N s2e1'$$,
-  'TC5: finished N S1E1 → N S2E1 with null air_date'
+  $$select episode_id, season_number, episode_number, air_date, 0, true from r51_expected where k = 'e:R51 N s1e1'$$,
+  'TC5: finished N S1E1, next S2E1 has a null air_date → the finished S1E1 at 0, continuation'
 );
 
 reset role;
