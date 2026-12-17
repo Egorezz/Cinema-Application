@@ -47,6 +47,10 @@ import 'package:cinema_app/features/player/domain/repositories/video_source_repo
 import 'package:cinema_app/features/player/domain/services/playback_engine.dart';
 import 'package:cinema_app/features/player/domain/usecases/get_video_sources.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
+import 'package:cinema_app/features/title/data/repositories/supabase_title_details_repository_impl.dart';
+import 'package:cinema_app/features/title/domain/repositories/title_details_repository.dart';
+import 'package:cinema_app/features/title/domain/usecases/get_title_details.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
 import 'package:get_it/get_it.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
@@ -71,6 +75,9 @@ class AppDependencies {
       ..registerSingleton<HomeRepository>(SupabaseHomeRepositoryImpl(client))
       ..registerSingleton<TitlesRepository>(
         SupabaseTitlesRepositoryImpl(client),
+      )
+      ..registerSingleton<TitleDetailsRepository>(
+        SupabaseTitleDetailsRepositoryImpl(client),
       )
       ..registerSingleton<VideoSourceRepository>(
         SupabaseVideoSourceRepositoryImpl(client),
@@ -98,6 +105,7 @@ class AppDependencies {
     _registerSession();
     _registerAuthCubits();
     _registerCatalog();
+    _registerTitle();
     _registerPlayer();
   }
 
@@ -231,6 +239,19 @@ class AppDependencies {
       )
       ..registerFactory(
         () => TitlesCubit(getTitlesPage: _locator<GetTitlesPage>()),
+      );
+  }
+
+  void _registerTitle() {
+    _locator
+      ..registerLazySingleton(
+        () => GetTitleDetails(repository: _locator<TitleDetailsRepository>()),
+      )
+      ..registerFactoryParam<TitleCubit, int, void>(
+        (titleId, _) => TitleCubit(
+          titleId: titleId,
+          getTitleDetails: _locator<GetTitleDetails>(),
+        ),
       );
   }
 

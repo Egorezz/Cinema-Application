@@ -11,6 +11,8 @@ import 'package:cinema_app/features/auth/presentation/reset_password/bloc/reset_
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
+import 'package:cinema_app/features/title/domain/usecases/get_title_details.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/fake_app_locator.dart';
@@ -46,6 +48,21 @@ void main() {
     final second = locator<PlayerCubit>(param1: const EpisodeTarget(1));
 
     expect(identical(first, second), isFalse);
+
+    await first.close();
+    await second.close();
+  });
+
+  test('5.2-TC23: registerFeatures builds a new TitleCubit per title id and '
+      'resolves GetTitleDetails', () async {
+    final locator = await const FakeAppLocator().create();
+    addTearDown(locator.reset);
+
+    final first = locator<TitleCubit>(param1: 1);
+    final second = locator<TitleCubit>(param1: 1);
+
+    expect(identical(first, second), isFalse);
+    expect(locator<GetTitleDetails>(), isA<GetTitleDetails>());
 
     await first.close();
     await second.close();
