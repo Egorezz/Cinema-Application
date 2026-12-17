@@ -37,14 +37,13 @@ class PlayerPage extends StatelessWidget {
                   onRetry: context.read<PlayerCubit>().load,
                 ),
               },
-              SafeArea(
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: PlayerBackButton(
-                    color: isReady ? AppColors.onPlayer : null,
+              if (!isReady)
+                const SafeArea(
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: PlayerBackButton(),
                   ),
                 ),
-              ),
             ],
           ),
         );

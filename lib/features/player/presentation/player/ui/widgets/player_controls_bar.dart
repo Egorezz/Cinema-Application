@@ -89,13 +89,11 @@ class PlayerControlsBar extends StatelessWidget {
                             ),
                           ),
                           if (cubit.canControlVolume)
-                            Flexible(
-                              child: PlayerVolumeControl(
-                                volume: _playback.volume,
-                                isMuted: _playback.isMuted,
-                                onToggleMute: cubit.toggleMute,
-                                onVolumeChanged: cubit.setVolume,
-                              ),
+                            PlayerVolumeControl(
+                              volume: _playback.volume,
+                              isMuted: _playback.isMuted,
+                              onToggleMute: cubit.toggleMute,
+                              onVolumeChanged: cubit.setVolume,
                             ),
                           if (cubit.canToggleFullscreen)
                             IconButton(
@@ -104,6 +102,7 @@ class PlayerControlsBar extends StatelessWidget {
                                   ? PlayerStrings.exitFullscreen
                                   : PlayerStrings.fullscreen,
                               onPressed: cubit.toggleFullscreen,
+                              visualDensity: VisualDensity.compact,
                               icon: Icon(
                                 _isFullscreen
                                     ? Icons.fullscreen_exit

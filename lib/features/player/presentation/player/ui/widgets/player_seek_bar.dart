@@ -1,4 +1,5 @@
 import 'package:cinema_app/core/l10n/player_strings.dart';
+import 'package:cinema_app/core/ui/theme/app_spacing.dart';
 import 'package:material_ui/material_ui.dart';
 
 class PlayerSeekBar extends StatefulWidget {
@@ -47,6 +48,12 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
         max: _enabled ? _maxSeconds : 1,
         value: _clamp(_dragSeconds ?? _seconds(widget._position)),
         secondaryTrackValue: _clamp(_seconds(widget._bufferedEnd)),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.m,
+          AppSpacing.m,
+          AppSpacing.m,
+          AppSpacing.xs,
+        ),
         onChanged: _enabled ? _onChanged : null,
         onChangeEnd: _enabled ? _onChangeEnd : null,
       ),

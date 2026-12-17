@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cinema_app/core/l10n/player_strings.dart';
 import 'package:cinema_app/core/l10n/strings.dart';
+import 'package:cinema_app/core/ui/theme/app_spacing.dart';
 import 'package:cinema_app/core/ui/theme/app_theme.dart';
 import 'package:cinema_app/features/player/domain/entities/playback_snapshot.dart';
 import 'package:cinema_app/features/player/domain/failures/player_failure.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_state.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/player_page.dart';
+import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_controls_fade.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,6 +66,42 @@ void main() {
 
   final seekSlider = find.byKey(const Key('player_seek_slider'));
   final volumeSlider = find.byKey(const Key('player_volume_slider'));
+  final playingState = readyState.copyWith(
+    playback: playback.copyWith(isPlaying: true),
+  );
+  const pausedState = readyState;
+  final noCursor = find.byWidgetPredicate(
+    (widget) =>
+        widget is MouseRegion && widget.cursor == SystemMouseCursors.none,
+  );
+
+  bool fadeShown(WidgetTester tester, String key) {
+    final fade = find.ancestor(
+      of: find.byKey(Key(key)),
+      matching: find.byType(PlayerControlsFade),
+    );
+    final ignoring = tester.widget<IgnorePointer>(
+      find
+          .descendant(of: fade.first, matching: find.byType(IgnorePointer))
+          .first,
+    );
+    return !ignoring.ignoring;
+  }
+
+  bool controlsShown(WidgetTester tester) {
+    final shown = [
+      fadeShown(tester, 'player_controls'),
+      fadeShown(tester, 'player_center_play_button'),
+      fadeShown(tester, 'player_back_button'),
+    ];
+    expect(shown.toSet(), hasLength(1));
+    return shown.first;
+  }
+
+  Future<void> hideControls(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 3));
+    expect(controlsShown(tester), isFalse);
+  }
 
   testWidgets('TC12: ready state shows time, seek and buffered values, play '
       'icon and the buffering indicator only while buffering', (tester) async {
@@ -102,9 +142,16 @@ void main() {
     final videoPoint = besideCenterControls(tester);
 
     await tester.tap(playButton, kind: PointerDeviceKind.mouse);
+
+    verify(() => cubit.togglePlay()).called(1);
+
     await tester.tapAt(videoPoint, kind: PointerDeviceKind.mouse);
 
-    verify(() => cubit.togglePlay()).called(2);
+    verifyNever(() => cubit.togglePlay());
+
+    await tester.pump(kDoubleTapTimeout);
+
+    verify(() => cubit.togglePlay()).called(1);
 
     await tester.tap(playButton);
     await tester.tapAt(videoPoint);
@@ -124,11 +171,12 @@ void main() {
     final centerPlay = find.byKey(const Key('player_center_play_button'));
     final rewind = find.byKey(const Key('player_rewind_button'));
     final forward = find.byKey(const Key('player_forward_button'));
-    await pumpPage(tester, readyState);
+    await pumpPage(tester, playingState);
 
     expect(centerPlay, findsOneWidget);
     expect(rewind, findsOneWidget);
     expect(forward, findsOneWidget);
+    expect(controlsShown(tester), isTrue);
     for (final button in [rewind, forward]) {
       expect(
         find.descendant(
@@ -148,14 +196,13 @@ void main() {
     await tester.pump(kDoubleTapTimeout);
     await tester.pump();
 
-    expect(centerPlay, findsNothing);
-    expect(rewind, findsNothing);
+    expect(controlsShown(tester), isFalse);
 
     await tester.tapAt(videoPoint);
     await tester.pump(kDoubleTapTimeout);
     await tester.pump();
 
-    expect(centerPlay, findsOneWidget);
+    expect(controlsShown(tester), isTrue);
     verifyNever(() => cubit.togglePlay());
   });
 
@@ -403,5 +450,215 @@ void main() {
     await tester.pump();
 
     expect(find.text('1:10 / 1:02:05'), findsOneWidget);
+  });
+
+  testWidgets('TC49: while playing, controls hide 3 s after the last activity '
+      'together with the cursor', (tester) async {
+    await pumpPage(tester, playingState);
+
+    await tester.pump(const Duration(milliseconds: 2900));
+
+    expect(controlsShown(tester), isTrue);
+    expect(noCursor, findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(controlsShown(tester), isFalse);
+    expect(noCursor, findsOneWidget);
+  });
+
+  testWidgets('TC60: a mouse double click on the video toggles only '
+      'fullscreen, and only when it can be toggled', (tester) async {
+    await pumpPage(tester, readyState);
+    final videoPoint = besideCenterControls(tester);
+
+    await tester.tapAt(videoPoint, kind: PointerDeviceKind.mouse);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(videoPoint, kind: PointerDeviceKind.mouse);
+    await tester.pump(const Duration(seconds: 1));
+
+    verifyNever(() => cubit.toggleFullscreen());
+    verifyNever(() => cubit.togglePlay());
+
+    when(() => cubit.canToggleFullscreen).thenReturn(true);
+    await pumpPage(tester, readyState);
+    await tester.tapAt(videoPoint, kind: PointerDeviceKind.mouse);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(videoPoint, kind: PointerDeviceKind.mouse);
+    await tester.pump(const Duration(seconds: 1));
+
+    verify(() => cubit.toggleFullscreen()).called(1);
+    verifyNever(() => cubit.togglePlay());
+  });
+
+  testWidgets('TC61: when the mouse leaves the player while playing the '
+      'controls hide after 150 ms, while paused they stay', (tester) async {
+    await pumpPage(tester, playingState);
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(gesture.removePointer);
+    await gesture.addPointer(location: besideCenterControls(tester));
+    await tester.pump();
+
+    await gesture.moveTo(const Offset(-10, -10));
+    await tester.pump(const Duration(milliseconds: 149));
+
+    expect(controlsShown(tester), isTrue);
+
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(controlsShown(tester), isFalse);
+
+    await pumpPage(tester, pausedState);
+    await gesture.moveTo(besideCenterControls(tester));
+    await gesture.moveTo(const Offset(-10, -10));
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(controlsShown(tester), isTrue);
+  });
+
+  testWidgets('TC63: the fullscreen button is flush with the right edge of the '
+      'bar panel and the volume slider sits right before it', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    when(() => cubit.canToggleFullscreen).thenReturn(true);
+    await pumpPage(tester, readyState);
+
+    final panel = tester.getRect(
+      find
+          .ancestor(
+            of: find.byKey(const Key('player_time')),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    final fullscreen = tester.getRect(
+      find.byKey(const Key('player_fullscreen_button')),
+    );
+    final slider = tester.getRect(volumeSlider);
+
+    expect(fullscreen.right, closeTo(panel.right, 1));
+    expect(fullscreen.left - slider.right, lessThanOrEqualTo(AppSpacing.s + 1));
+  });
+
+  testWidgets('TC50: while paused the controls are never hidden', (
+    tester,
+  ) async {
+    await pumpPage(tester, pausedState);
+
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(controlsShown(tester), isTrue);
+    expect(noCursor, findsNothing);
+  });
+
+  testWidgets('TC51: pausing while the controls are hidden shows them', (
+    tester,
+  ) async {
+    final updates = StreamController<PlayerState>();
+    addTearDown(updates.close);
+    await pumpPage(tester, playingState, updates: updates.stream);
+    await hideControls(tester);
+
+    updates.add(pausedState);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(controlsShown(tester), isTrue);
+  });
+
+  testWidgets('TC52: mouse hover shows hidden controls and restarts the '
+      'timer', (tester) async {
+    await pumpPage(tester, playingState);
+    await hideControls(tester);
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(gesture.removePointer);
+    await gesture.addPointer(location: Offset.zero);
+
+    await gesture.moveTo(besideCenterControls(tester));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(controlsShown(tester), isTrue);
+    expect(noCursor, findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 2600));
+
+    expect(controlsShown(tester), isTrue);
+
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(controlsShown(tester), isFalse);
+  });
+
+  testWidgets('TC53: a touch tap on the video toggles the controls', (
+    tester,
+  ) async {
+    await pumpPage(tester, playingState);
+    final videoPoint = besideCenterControls(tester);
+
+    await tester.tapAt(videoPoint);
+    await tester.pump(kDoubleTapTimeout);
+
+    expect(controlsShown(tester), isFalse);
+
+    await tester.tapAt(videoPoint);
+    await tester.pump(kDoubleTapTimeout);
+
+    expect(controlsShown(tester), isTrue);
+    verifyNever(() => cubit.togglePlay());
+  });
+
+  testWidgets('TC54: touching the seek slider restarts the hide timer', (
+    tester,
+  ) async {
+    await pumpPage(tester, playingState);
+    await tester.pump(const Duration(seconds: 2));
+
+    final gesture = await tester.startGesture(tester.getCenter(seekSlider));
+    await tester.pump(const Duration(milliseconds: 1500));
+    await gesture.moveBy(const Offset(20, 0));
+    await tester.pump(const Duration(milliseconds: 1500));
+
+    expect(controlsShown(tester), isTrue);
+
+    await gesture.moveBy(const Offset(20, 0));
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 2900));
+
+    expect(controlsShown(tester), isTrue);
+
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(controlsShown(tester), isFalse);
+  });
+
+  testWidgets('TC55: a tap where hidden controls were goes to the video and '
+      'shows them', (tester) async {
+    await pumpPage(tester, playingState);
+    final centerPlay = find.byKey(const Key('player_center_play_button'));
+    final playPoint = tester.getCenter(centerPlay);
+    await hideControls(tester);
+
+    await tester.tapAt(playPoint);
+    await tester.pump(kDoubleTapTimeout);
+
+    verifyNever(() => cubit.togglePlay());
+    expect(controlsShown(tester), isTrue);
+  });
+
+  testWidgets('TC56: exactly one back button in loading, failed and ready '
+      'states', (tester) async {
+    final backButton = find.byKey(const Key('player_back_button'));
+    for (final state in [
+      const PlayerState(),
+      const PlayerState(status: PlayerFailed(PlayerPlaybackFailure())),
+      readyState,
+    ]) {
+      await pumpPage(tester, state);
+
+      expect(backButton, findsOneWidget);
+    }
   });
 }
