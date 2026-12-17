@@ -8,4 +8,4 @@ export 'title_info.dart';
 export 'title_meta.dart';
 export 'title_overview.dart';
 export 'title_poster.dart';
-export 'title_sheet.dart';
+export 'title_sheet_edge.dart';

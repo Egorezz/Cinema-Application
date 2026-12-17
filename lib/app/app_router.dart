@@ -39,6 +39,8 @@ import 'package:go_router/go_router.dart';
 class AppRouter {
   const AppRouter(this._locator);
 
+  static final _canonicalTitleId = RegExp(r'^[1-9]\d*$');
+
   final GetIt _locator;
 
   GoRouter build({
@@ -97,8 +99,11 @@ class AppRouter {
         GoRoute(
           path: AppRoutes.title,
           builder: (context, state) {
-            final id = int.tryParse(state.pathParameters['id'] ?? '');
-            if (id == null || id <= 0) {
+            final rawId = state.pathParameters['id'] ?? '';
+            final id = _canonicalTitleId.hasMatch(rawId)
+                ? int.tryParse(rawId)
+                : null;
+            if (id == null) {
               return NotFoundPage(path: state.uri.toString());
             }
             return BlocProvider(

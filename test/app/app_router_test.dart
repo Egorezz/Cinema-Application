@@ -388,7 +388,12 @@ void main() {
     expect(currentLocation(tester), '/title/42');
   });
 
-  for (final path in const ['/title/abc', '/title/0']) {
+  for (final path in const [
+    '/title/abc',
+    '/title/0',
+    '/title/042',
+    '/title/+42',
+  ]) {
     testWidgets('5.2-TC22: $path shows NotFoundPage', (tester) async {
       await pumpAt(tester, path);
 

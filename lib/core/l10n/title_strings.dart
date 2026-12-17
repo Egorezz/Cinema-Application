@@ -6,5 +6,6 @@ abstract final class TitleStrings {
   static const series = 'Сериал';
   static const overviewHeading = 'Описание';
 
-  static String rating(double value) => value.toStringAsFixed(1);
+  static String rating(double value) =>
+      value.toStringAsFixed(1).replaceFirst('.', ',');
 }

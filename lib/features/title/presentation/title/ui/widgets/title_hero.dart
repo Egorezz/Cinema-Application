@@ -6,7 +6,7 @@ import 'package:cinema_app/features/title/domain/entities/title_details.dart';
 import 'package:cinema_app/features/title/presentation/title/ui/widgets/title_backdrop.dart';
 import 'package:cinema_app/features/title/presentation/title/ui/widgets/title_info.dart';
 import 'package:cinema_app/features/title/presentation/title/ui/widgets/title_poster.dart';
-import 'package:cinema_app/features/title/presentation/title/ui/widgets/title_sheet.dart';
+import 'package:cinema_app/features/title/presentation/title/ui/widgets/title_sheet_edge.dart';
 import 'package:flutter/widgets.dart';
 
 class TitleHero extends StatelessWidget {
@@ -14,7 +14,7 @@ class TitleHero extends StatelessWidget {
 
   final TitleDetails _details;
 
-  static double _minHeightOf(ScreenSize size) => switch (size) {
+  static double minHeightOf(ScreenSize size) => switch (size) {
     ScreenSize.mobile => 0,
     ScreenSize.tablet => 360,
     ScreenSize.desktop => 460,
@@ -50,7 +50,7 @@ class TitleHero extends StatelessWidget {
         ? Padding(
             padding: const EdgeInsets.only(
               top: AppSpacing.l,
-              bottom: AppSpacing.l + TitleSheet.overlap,
+              bottom: AppSpacing.l + TitleSheetEdge.height,
             ),
             child: ContentContainer(
               child: Column(
@@ -68,13 +68,13 @@ class TitleHero extends StatelessWidget {
             ),
           )
         : ConstrainedBox(
-            constraints: BoxConstraints(minHeight: _minHeightOf(size)),
+            constraints: BoxConstraints(minHeight: minHeightOf(size)),
             child: Align(
               alignment: Alignment.bottomCenter,
               child: Padding(
                 padding: const EdgeInsets.only(
                   top: AppSpacing.xl,
-                  bottom: AppSpacing.xl + TitleSheet.overlap,
+                  bottom: AppSpacing.xl + TitleSheetEdge.height,
                 ),
                 child: ContentContainer(
                   child: Row(
@@ -106,7 +106,7 @@ class TitleHero extends StatelessWidget {
             ),
           )
         else
-          const Positioned.fill(child: ColoredBox(color: AppColors.header)),
+          const Positioned.fill(child: TitleBackdrop.fallback),
         if (isMobile)
           Positioned.fill(
             child: _scrim(Alignment.topCenter, Alignment.bottomCenter, 0.4, 1),
@@ -125,6 +125,12 @@ class TitleHero extends StatelessWidget {
           ),
         ],
         content,
+        const Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: TitleSheetEdge(key: Key('title_sheet_edge')),
+        ),
       ],
     );
   }

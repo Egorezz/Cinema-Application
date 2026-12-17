@@ -1,6 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cinema_app/core/l10n/strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
+import 'package:cinema_app/core/ui/breakpoints.dart';
 import 'package:cinema_app/core/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/catalog/domain/entities/title_type.dart';
 import 'package:cinema_app/features/title/domain/entities/title_details.dart';
@@ -8,6 +9,7 @@ import 'package:cinema_app/features/title/domain/failures/title_failure.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_state.dart';
 import 'package:cinema_app/features/title/presentation/title/ui/title_page.dart';
+import 'package:cinema_app/features/title/presentation/title/ui/widgets/title_poster.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -79,7 +81,7 @@ void main() {
       'Тьма',
       'Dark',
       '2017',
-      '8.0',
+      '8,0',
       'Драма',
       'Триллер',
       'Пропажа детей в маленьком городе.',
@@ -175,6 +177,35 @@ void main() {
     await pumpPage(tester, const TitleState());
 
     expect(find.byKey(const Key('title_header_skeleton')), findsOneWidget);
+  });
+
+  testWidgets('TC27: the skeleton poster has the real poster width on '
+      'mobile', (tester) async {
+    await pumpPage(tester, const TitleState(), size: const Size(360, 800));
+
+    expect(
+      tester.getSize(find.byKey(const Key('title_poster_skeleton'))).width,
+      TitlePoster.widthOf(ScreenSize.mobile),
+    );
+  });
+
+  testWidgets('TC28: a backdrop that fails to load keeps the dark hero '
+      'instead of the poster placeholder', (tester) async {
+    await pumpPage(tester, success);
+    await tester.pumpAndSettle();
+
+    final backdrop = find.byKey(const Key('title_backdrop'));
+    expect(
+      find.descendant(of: backdrop, matching: find.byType(PosterPlaceholder)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: backdrop,
+        matching: find.byKey(const Key('title_backdrop_fallback')),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('TC18: an unknown failure shows the error view and retries', (
