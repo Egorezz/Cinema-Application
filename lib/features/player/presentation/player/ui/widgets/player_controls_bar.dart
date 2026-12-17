@@ -12,85 +12,98 @@ import 'package:material_ui/material_ui.dart';
 class PlayerControlsBar extends StatelessWidget {
   const PlayerControlsBar({required this._playback, super.key});
 
+  static const double _playBlockWidth = 64;
+  static const double _playIconSize = 36;
+  static const _panelDecoration = BoxDecoration(
+    color: AppColors.playerScrim,
+    borderRadius: BorderRadius.all(Radius.circular(AppSpacing.radiusS)),
+  );
+
   final PlaybackSnapshot _playback;
 
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<PlayerCubit>();
     final textTheme = Theme.of(context).textTheme;
-    return DecoratedBox(
+    return IconTheme(
       key: const Key('player_controls'),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [AppColors.playerScrim, AppColors.playerScrimClear],
-        ),
-      ),
-      child: IconTheme(
-        data: const IconThemeData(color: AppColors.onPlayer),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.s,
-            AppSpacing.xl,
-            AppSpacing.s,
-            AppSpacing.s,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+      data: const IconThemeData(color: AppColors.onPlayer),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.s),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PlayerSeekBar(
-                position: _playback.position,
-                duration: _playback.duration,
-                bufferedEnd: _playback.bufferedEnd,
-                onSeek: cubit.seek,
-              ),
-              Row(
-                children: [
-                  IconButton(
+              SizedBox(
+                width: _playBlockWidth,
+                child: DecoratedBox(
+                  decoration: _panelDecoration,
+                  child: IconButton(
                     key: const Key('player_play_button'),
                     tooltip: _playback.isPlaying
                         ? PlayerStrings.pause
                         : PlayerStrings.play,
                     onPressed: cubit.togglePlay,
+                    iconSize: _playIconSize,
                     icon: Icon(
                       _playback.isPlaying ? Icons.pause : Icons.play_arrow,
                     ),
                   ),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: cubit.canControlVolume
-                          ? PlayerVolumeControl(
-                              volume: _playback.volume,
-                              isMuted: _playback.isMuted,
-                              onToggleMute: cubit.toggleMute,
-                              onVolumeChanged: cubit.setVolume,
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.s,
-                    ),
-                    child: Text(
-                      '${_playback.position.playerTime} / '
-                      '${_playback.duration.playerTime}',
-                      key: const Key('player_time'),
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: AppColors.onPlayer,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: DecoratedBox(
+                  decoration: _panelDecoration,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      PlayerSeekBar(
+                        position: _playback.position,
+                        duration: _playback.duration,
+                        bufferedEnd: _playback.bufferedEnd,
+                        onSeek: cubit.seek,
                       ),
-                    ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(
+                                left: AppSpacing.m,
+                              ),
+                              child: Text(
+                                '${_playback.position.playerTime} / '
+                                '${_playback.duration.playerTime}',
+                                key: const Key('player_time'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.bodyMedium?.copyWith(
+                                  color: AppColors.onPlayer,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (cubit.canControlVolume)
+                            Flexible(
+                              child: PlayerVolumeControl(
+                                volume: _playback.volume,
+                                isMuted: _playback.isMuted,
+                                onToggleMute: cubit.toggleMute,
+                                onVolumeChanged: cubit.setVolume,
+                              ),
+                            ),
+                          if (cubit.canEnterNativeFullscreen)
+                            IconButton(
+                              key: const Key('player_fullscreen_button'),
+                              tooltip: PlayerStrings.fullscreen,
+                              onPressed: cubit.enterNativeFullscreen,
+                              icon: const Icon(Icons.fullscreen),
+                            ),
+                        ],
+                      ),
+                    ],
                   ),
-                  if (cubit.canEnterNativeFullscreen)
-                    IconButton(
-                      key: const Key('player_fullscreen_button'),
-                      tooltip: PlayerStrings.fullscreen,
-                      onPressed: cubit.enterNativeFullscreen,
-                      icon: const Icon(Icons.fullscreen),
-                    ),
-                ],
+                ),
               ),
             ],
           ),

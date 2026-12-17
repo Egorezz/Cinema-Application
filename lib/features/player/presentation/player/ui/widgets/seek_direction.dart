@@ -1,0 +1,1 @@
+enum SeekDirection { backward, forward }

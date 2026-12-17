@@ -181,6 +181,45 @@ void main() {
     verify: (_) => expect(engine.seeks, isEmpty),
   );
 
+  PlayerState readyAt(int seconds, {int duration = 60}) => PlayerState(
+    status: const PlayerReady(),
+    playback: PlaybackSnapshot(
+      position: Duration(seconds: seconds),
+      duration: Duration(seconds: duration),
+    ),
+  );
+
+  for (final (position, forward, backward) in const [
+    (55, 60, 45),
+    (5, 15, 0),
+    (20, 30, 10),
+  ]) {
+    blocTest<PlayerCubit, PlayerState>(
+      'TC28: at ${position}s seekForward goes to ${forward}s and '
+      'seekBackward to ${backward}s within 0…60',
+      build: build,
+      seed: () => readyAt(position),
+      act: (cubit) => cubit
+        ..seekForward()
+        ..seekBackward(),
+      verify: (_) => expect(engine.seeks, [
+        Duration(seconds: forward),
+        Duration(seconds: backward),
+      ]),
+    );
+  }
+
+  blocTest<PlayerCubit, PlayerState>(
+    'TC29: seekForward and seekBackward do nothing while the duration is '
+    'unknown',
+    build: build,
+    seed: () => readyAt(20, duration: 0),
+    act: (cubit) => cubit
+      ..seekForward()
+      ..seekBackward(),
+    verify: (_) => expect(engine.seeks, isEmpty),
+  );
+
   blocTest<PlayerCubit, PlayerState>(
     'TC10: volume is clamped, a volume while muted unmutes, toggleMute flips',
     build: build,
