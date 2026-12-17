@@ -194,6 +194,27 @@ void main() {
     expect(find.byKey(const Key('player_seek_hint')), findsNothing);
   });
 
+  testWidgets('TC38: while the duration is unknown the ±10 buttons and the '
+      'double-tap neither seek nor show the hint', (tester) async {
+    await pumpPage(
+      tester,
+      readyState.copyWith(playback: playback.copyWith(duration: Duration.zero)),
+    );
+    final area = tester.getRect(find.byKey(const Key('player_video_area')));
+    final rightSide = Offset(area.right - area.width / 8, area.center.dy);
+
+    await tester.tap(find.byKey(const Key('player_forward_button')));
+    await tester.pump();
+    await tester.tapAt(rightSide);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(rightSide);
+    await tester.pump();
+
+    verifyNever(() => cubit.seekForward());
+    expect(find.byKey(const Key('player_seek_hint')), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('TC35: touch double-tap on the video halves seeks ∓10 s with a '
       'hint and does not toggle play', (tester) async {
     await pumpPage(tester, readyState);

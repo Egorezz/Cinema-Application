@@ -34,6 +34,7 @@ class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
 
   void _seek(SeekDirection direction) {
     final cubit = context.read<PlayerCubit>();
+    if (cubit.state.playback.duration <= Duration.zero) return;
     switch (direction) {
       case SeekDirection.backward:
         cubit.seekBackward();
