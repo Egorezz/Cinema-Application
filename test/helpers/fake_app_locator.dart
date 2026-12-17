@@ -9,12 +9,14 @@ import 'package:cinema_app/features/catalog/domain/repositories/home_repository.
 import 'package:cinema_app/features/catalog/domain/repositories/titles_repository.dart';
 import 'package:cinema_app/features/player/domain/repositories/video_source_repository.dart';
 import 'package:cinema_app/features/player/domain/services/playback_engine.dart';
+import 'package:cinema_app/features/title/domain/repositories/title_details_repository.dart';
 import 'package:get_it/get_it.dart';
 
 import 'fake_auth_repository.dart';
 import 'fake_home_repository.dart';
 import 'fake_player.dart';
 import 'fake_recovery_marker_repository.dart';
+import 'fake_title_details_repository.dart';
 import 'fake_titles_repository.dart';
 
 class FakeAppLocator {
@@ -27,10 +29,12 @@ class FakeAppLocator {
     this._foreignRecoveringUserId,
     this._homeRepository,
     this._titlesRepository,
+    this._titleDetailsRepository,
   });
 
   final HomeRepository? _homeRepository;
   final TitlesRepository? _titlesRepository;
+  final TitleDetailsRepository? _titleDetailsRepository;
 
   final AuthRepository? _authRepository;
   final UserRoleRepository? _roleRepository;
@@ -78,6 +82,9 @@ class FakeAppLocator {
       )
       ..registerSingleton<TitlesRepository>(
         _titlesRepository ?? FakeTitlesRepository(),
+      )
+      ..registerSingleton<TitleDetailsRepository>(
+        _titleDetailsRepository ?? FakeTitleDetailsRepository(),
       )
       ..registerSingleton<VideoSourceRepository>(FakeVideoSourceRepository())
       ..registerFactory<PlaybackEngine>(FakePlaybackEngine.new);

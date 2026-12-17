@@ -19,7 +19,4 @@ abstract final class AppStrings {
   static const subscriptionsTitle = 'Подписки';
   static const profileTitle = 'Профиль';
   static const adminTitle = 'Админка';
-  static const titlePageTitle = 'Тайтл';
-
-  static String titleDetail(String id) => 'Тайтл $id';
 }

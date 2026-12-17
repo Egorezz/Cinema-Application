@@ -28,6 +28,8 @@ import 'package:cinema_app/features/catalog/presentation/titles/ui/titles_page.d
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/player_page.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
+import 'package:cinema_app/features/title/presentation/title/ui/title_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -36,6 +38,8 @@ import 'package:go_router/go_router.dart';
 
 class AppRouter {
   const AppRouter(this._locator);
+
+  static final _canonicalTitleId = RegExp(r'^[1-9]\d*$');
 
   final GetIt _locator;
 
@@ -94,11 +98,26 @@ class AppRouter {
         ),
         GoRoute(
           path: AppRoutes.title,
-          builder: (context, state) => ComingSoonPage(
-            key: const Key('coming_soon_title'),
-            title: AppStrings.titlePageTitle,
-            detail: AppStrings.titleDetail(state.pathParameters['id'] ?? ''),
-          ),
+          builder: (context, state) {
+            final rawId = state.pathParameters['id'] ?? '';
+            final id = _canonicalTitleId.hasMatch(rawId)
+                ? int.tryParse(rawId)
+                : null;
+            if (id == null) {
+              return NotFoundPage(path: state.uri.toString());
+            }
+            return BlocProvider(
+              key: ValueKey('title_$id'),
+              create: (_) {
+                final cubit = _locator<TitleCubit>(param1: id);
+                unawaited(cubit.load());
+                return cubit;
+              },
+              child: const TitlePage(
+                headerActions: [CatalogNavAction(), AuthHeaderAction()],
+              ),
+            );
+          },
         ),
         GoRoute(
           path: AppRoutes.about,

@@ -5,12 +5,14 @@ import 'package:cinema_app/core/l10n/catalog_strings.dart';
 import 'package:cinema_app/core/l10n/strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/ui/not_found_page.dart';
+import 'package:cinema_app/core/ui/widgets/home_logo_link.dart';
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
 import 'package:cinema_app/features/auth/domain/entities/user_role.dart';
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
 import 'package:cinema_app/features/catalog/domain/entities/continue_watching_item.dart';
 import 'package:cinema_app/features/catalog/domain/entities/home_title.dart';
 import 'package:cinema_app/features/catalog/domain/entities/title_type.dart';
+import 'package:cinema_app/features/title/domain/entities/title_details.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import '../helpers/fake_app_locator.dart';
 import '../helpers/fake_auth_repository.dart';
 import '../helpers/fake_home_repository.dart';
+import '../helpers/fake_title_details_repository.dart';
 import '../helpers/fake_titles_repository.dart';
 
 void main() {
@@ -36,6 +39,7 @@ void main() {
     String? foreignRecoveringUserId,
     FakeHomeRepository? home,
     FakeTitlesRepository? titles,
+    FakeTitleDetailsRepository? titleDetails,
   }) async {
     tester.view
       ..physicalSize = const Size(800, 1000)
@@ -53,6 +57,7 @@ void main() {
           foreignRecoveringUserId: foreignRecoveringUserId,
           homeRepository: home,
           titlesRepository: titles,
+          titleDetailsRepository: titleDetails,
         ).create(),
         initialLocation: location,
       ),
@@ -364,13 +369,38 @@ void main() {
     expect(routerOf(tester).state.uri.queryParameters['from'], '/profile');
   });
 
-  testWidgets('TC14: a guest opens /title/42 as a public stub', (tester) async {
-    await pumpAt(tester, '/title/42');
+  testWidgets('5.2-TC21: a guest opens /title/42 and sees the title with the '
+      'home logo link', (tester) async {
+    final details = FakeTitleDetailsRepository(
+      result: const TitleDetails(
+        id: 42,
+        type: TitleType.movie,
+        title: 'Синтел',
+      ),
+    );
+    await pumpAt(tester, '/title/42', titleDetails: details);
 
-    expect(find.byKey(const Key('coming_soon_title')), findsOneWidget);
-    expect(find.text(AppStrings.titleDetail('42')), findsOneWidget);
+    expect(find.byKey(const Key('title_page')), findsOneWidget);
+    expect(find.byKey(const Key('title_name')), findsOneWidget);
+    expect(find.text('Синтел'), findsOneWidget);
+    expect(find.byType(HomeLogoLink), findsOneWidget);
+    expect(details.calls, [42]);
     expect(currentLocation(tester), '/title/42');
   });
+
+  for (final path in const [
+    '/title/abc',
+    '/title/0',
+    '/title/042',
+    '/title/+42',
+  ]) {
+    testWidgets('5.2-TC22: $path shows NotFoundPage', (tester) async {
+      await pumpAt(tester, path);
+
+      expect(find.byType(NotFoundPage), findsOneWidget);
+      expect(find.byKey(const Key('title_page')), findsNothing);
+    });
+  }
 
   testWidgets('TC15: signing in and out on home refreshes continue watching', (
     tester,
