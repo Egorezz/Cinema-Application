@@ -45,12 +45,32 @@ class _TitleSeasonMenuState extends State<TitleSeasonMenu>
     curve: const Interval(0, 0.3),
   );
 
+  final _chipFocus = FocusNode();
+
   bool _opensUp = true;
   double _maxHeight = 0;
   double _chipWidth = 0;
+  Size? _screenSize;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final size = MediaQuery.sizeOf(context);
+    if (_screenSize != null && size != _screenSize) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _hideNow());
+    }
+    _screenSize = size;
+  }
+
+  void _hideNow() {
+    if (!mounted || !_portal.isShowing) return;
+    _animation.value = 0;
+    _portal.hide();
+  }
 
   @override
   void dispose() {
+    _chipFocus.dispose();
     _fade.dispose();
     _curve.dispose();
     _animation.dispose();
@@ -77,13 +97,15 @@ class _TitleSeasonMenuState extends State<TitleSeasonMenu>
     _animation.forward();
   }
 
-  Future<void> _close() async {
+  Future<void> _close({bool refocusChip = false}) async {
     await _animation.reverse();
-    if (mounted) _portal.hide();
+    if (!mounted) return;
+    _portal.hide();
+    if (refocusChip) _chipFocus.requestFocus();
   }
 
   void _select(int season) {
-    unawaited(_close());
+    unawaited(_close(refocusChip: true));
     widget._onSelected(season);
   }
 
@@ -103,7 +125,8 @@ class _TitleSeasonMenuState extends State<TitleSeasonMenu>
             onTapOutside: (_) => _close(),
             child: CallbackShortcuts(
               bindings: {
-                const SingleActivator(LogicalKeyboardKey.escape): _close,
+                const SingleActivator(LogicalKeyboardKey.escape): () =>
+                    unawaited(_close(refocusChip: true)),
               },
               child: Focus(
                 autofocus: true,
@@ -135,6 +158,7 @@ class _TitleSeasonMenuState extends State<TitleSeasonMenu>
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
+              focusNode: _chipFocus,
               borderRadius: TitleSeasonChip.radius,
               onTap: _toggle,
               child: TitleSeasonChip(

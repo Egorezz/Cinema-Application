@@ -23,7 +23,7 @@ class TitleSeasonMenuItem extends StatelessWidget {
       color: AppColors.primary,
       fontWeight: _selected ? FontWeight.w600 : null,
     );
-    return ColoredBox(
+    return Ink(
       color: _selected ? theme.highlightColor : Colors.transparent,
       child: InkWell(
         onTap: _onTap,

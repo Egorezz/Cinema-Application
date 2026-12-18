@@ -12,7 +12,7 @@ class TitleSeasonChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    return DecoratedBox(
+    return Ink(
       decoration: const BoxDecoration(
         color: AppColors.surface,
         borderRadius: radius,
