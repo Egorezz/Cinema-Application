@@ -313,6 +313,14 @@ void main() {
     },
   );
 
+  test('TC161: starts in fullscreen when the document already is', () async {
+    fullscreen.isFullscreen = true;
+    final cubit = build();
+
+    expect(cubit.state.isFullscreen, isTrue);
+    await cubit.close();
+  });
+
   test('TC42: close exits fullscreen and disposes the service', () async {
     fullscreen.isFullscreen = true;
     final cubit = build();
