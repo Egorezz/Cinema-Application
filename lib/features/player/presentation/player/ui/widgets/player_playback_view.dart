@@ -26,14 +26,14 @@ class PlayerPlaybackView extends StatefulWidget {
 
 class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
   static const _hintDuration = Duration(milliseconds: 800);
-
-  SeekDirection? _hint;
-  Timer? _hintTimer;
   static const _hideDelay = Duration(seconds: 3);
   static const _leaveHideDelay = Duration(milliseconds: 150);
 
+  SeekDirection? _hint;
+  Timer? _hintTimer;
   Timer? _hideTimer;
   bool _controlsVisible = true;
+  bool _pointerOverBar = false;
 
   @override
   void initState() {
@@ -43,17 +43,27 @@ class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
 
   void _onPointerExit(PointerExitEvent event) {
     if (event.kind == PointerDeviceKind.touch) return;
+    _pointerOverBar = false;
     if (_controlsVisible) _scheduleHide(_leaveHideDelay);
   }
 
+  void _onBarEnter(PointerEnterEvent event) {
+    if (event.kind == PointerDeviceKind.touch) return;
+    _pointerOverBar = true;
+    _hideTimer?.cancel();
+  }
+
+  void _onBarExit(PointerExitEvent event) {
+    _pointerOverBar = false;
+  }
+
   void _toggleFullscreen() {
-    final cubit = context.read<PlayerCubit>();
-    if (!cubit.canToggleFullscreen) return;
-    unawaited(cubit.toggleFullscreen());
+    unawaited(context.read<PlayerCubit>().toggleFullscreen());
   }
 
   void _scheduleHide([Duration delay = _hideDelay]) {
     _hideTimer?.cancel();
+    if (_pointerOverBar) return;
     if (!context.read<PlayerCubit>().state.playback.isPlaying) return;
     _hideTimer = Timer(delay, () {
       if (!mounted) return;
@@ -147,7 +157,9 @@ class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
                 PlayerVideoGestures(
                   onTouchTap: _onTouchTap,
                   onPointerTap: cubit.togglePlay,
-                  onPointerDoubleTap: _toggleFullscreen,
+                  onPointerDoubleTap: cubit.canToggleFullscreen
+                      ? _toggleFullscreen
+                      : null,
                   onDoubleTap: _seek,
                 ),
                 if (hint != null) PlayerSeekHint(direction: hint),
@@ -178,11 +190,15 @@ class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
                           left: 0,
                           right: 0,
                           bottom: 0,
-                          child: PlayerControlsFade(
-                            visible: shown,
-                            child: PlayerControlsBar(
-                              playback: playback,
-                              isFullscreen: isFullscreen,
+                          child: MouseRegion(
+                            onEnter: _onBarEnter,
+                            onExit: _onBarExit,
+                            child: PlayerControlsFade(
+                              visible: shown,
+                              child: PlayerControlsBar(
+                                playback: playback,
+                                isFullscreen: isFullscreen,
+                              ),
                             ),
                           ),
                         ),

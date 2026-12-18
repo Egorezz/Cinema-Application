@@ -8,14 +8,14 @@ class PlayerVideoGestures extends StatefulWidget {
   const PlayerVideoGestures({
     required this._onTouchTap,
     required this._onPointerTap,
-    required this._onPointerDoubleTap,
     required this._onDoubleTap,
     super.key,
+    this._onPointerDoubleTap,
   });
 
   final VoidCallback _onTouchTap;
   final VoidCallback _onPointerTap;
-  final VoidCallback _onPointerDoubleTap;
+  final VoidCallback? _onPointerDoubleTap;
   final ValueChanged<SeekDirection> _onDoubleTap;
 
   @override
@@ -27,6 +27,11 @@ class _PlayerVideoGesturesState extends State<PlayerVideoGestures> {
   Offset? _pendingTapPosition;
 
   void _onPointerTapUp(Offset position) {
+    final onPointerDoubleTap = widget._onPointerDoubleTap;
+    if (onPointerDoubleTap == null) {
+      widget._onPointerTap();
+      return;
+    }
     final pendingPosition = _pendingTapPosition;
     final isDoubleTap =
         (_pendingTap?.isActive ?? false) &&
@@ -35,7 +40,7 @@ class _PlayerVideoGesturesState extends State<PlayerVideoGestures> {
     if (isDoubleTap) {
       _pendingTap?.cancel();
       _pendingTapPosition = null;
-      widget._onPointerDoubleTap();
+      onPointerDoubleTap();
       return;
     }
     _pendingTap?.cancel();

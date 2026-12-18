@@ -74,6 +74,24 @@ void main() {
     expect(pointerDoubleTaps, 0);
   });
 
+  testWidgets('TC163: without a double-click handler a mouse click fires '
+      'onPointerTap at once', (tester) async {
+    pointerTaps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerVideoGestures(
+          onTouchTap: () {},
+          onPointerTap: () => pointerTaps++,
+          onDoubleTap: (_) {},
+        ),
+      ),
+    );
+
+    await tester.tapAt(leftQuarter, kind: PointerDeviceKind.mouse);
+
+    expect(pointerTaps, 1);
+  });
+
   testWidgets('TC59: a mouse click fires onPointerTap after the double-tap '
       'timeout, a quick second click only onPointerDoubleTap, slow clicks '
       'two taps', (tester) async {

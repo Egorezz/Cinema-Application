@@ -137,6 +137,7 @@ void main() {
   testWidgets('TC13: mouse on the play button and the video area toggles '
       'play, touch toggles play only on the button; mute button toggles '
       'mute', (tester) async {
+    when(() => cubit.canToggleFullscreen).thenReturn(true);
     await pumpPage(tester, readyState);
     final playButton = find.byKey(const Key('player_play_button'));
     final videoPoint = besideCenterControls(tester);
@@ -469,7 +470,9 @@ void main() {
   });
 
   testWidgets('TC60: a mouse double click on the video toggles only '
-      'fullscreen, and only when it can be toggled', (tester) async {
+      'fullscreen when it can be toggled, otherwise each click toggles play', (
+    tester,
+  ) async {
     await pumpPage(tester, readyState);
     final videoPoint = besideCenterControls(tester);
 
@@ -479,7 +482,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     verifyNever(() => cubit.toggleFullscreen());
-    verifyNever(() => cubit.togglePlay());
+    verify(() => cubit.togglePlay()).called(2);
 
     when(() => cubit.canToggleFullscreen).thenReturn(true);
     await pumpPage(tester, readyState);
@@ -490,6 +493,30 @@ void main() {
 
     verify(() => cubit.toggleFullscreen()).called(1);
     verifyNever(() => cubit.togglePlay());
+  });
+
+  testWidgets('TC162: while the mouse rests over the bottom bar the '
+      'controls stay, after it moves back to the video they hide in 3 s', (
+    tester,
+  ) async {
+    await pumpPage(tester, playingState);
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(gesture.removePointer);
+    await gesture.addPointer(location: besideCenterControls(tester));
+    await tester.pump();
+
+    await gesture.moveTo(
+      tester.getCenter(find.byKey(const Key('player_controls'))),
+    );
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(controlsShown(tester), isTrue);
+
+    await gesture.moveTo(besideCenterControls(tester));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(controlsShown(tester), isFalse);
   });
 
   testWidgets('TC61: when the mouse leaves the player while playing the '
