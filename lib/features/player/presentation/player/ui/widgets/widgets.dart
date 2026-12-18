@@ -2,6 +2,7 @@ export 'player_back_button.dart';
 export 'player_buffering_overlay.dart';
 export 'player_center_controls.dart';
 export 'player_controls_bar.dart';
+export 'player_controls_fade.dart';
 export 'player_playback_view.dart';
 export 'player_seek_bar.dart';
 export 'player_seek_hint.dart';

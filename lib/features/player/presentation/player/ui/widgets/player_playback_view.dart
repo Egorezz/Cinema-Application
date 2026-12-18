@@ -4,13 +4,16 @@ import 'package:cinema_app/core/ui/theme/app_colors.dart';
 import 'package:cinema_app/features/player/domain/entities/playback_snapshot.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_state.dart';
+import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_back_button.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_buffering_overlay.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_center_controls.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_controls_bar.dart';
+import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_controls_fade.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_seek_hint.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_surface.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_video_gestures.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/seek_direction.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,13 +26,84 @@ class PlayerPlaybackView extends StatefulWidget {
 
 class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
   static const _hintDuration = Duration(milliseconds: 800);
+  static const _hideDelay = Duration(seconds: 3);
+  static const _leaveHideDelay = Duration(milliseconds: 150);
 
   SeekDirection? _hint;
   Timer? _hintTimer;
-  bool _centerControlsVisible = true;
+  Timer? _hideTimer;
+  bool _controlsVisible = true;
+  bool _pointerOverBar = false;
 
-  void _toggleCenterControls() {
-    setState(() => _centerControlsVisible = !_centerControlsVisible);
+  @override
+  void initState() {
+    super.initState();
+    _scheduleHide();
+  }
+
+  void _onPointerExit(PointerExitEvent event) {
+    if (event.kind == PointerDeviceKind.touch) return;
+    _pointerOverBar = false;
+    if (_controlsVisible) _scheduleHide(_leaveHideDelay);
+  }
+
+  void _onBarEnter(PointerEnterEvent event) {
+    if (event.kind == PointerDeviceKind.touch) return;
+    _pointerOverBar = true;
+    _hideTimer?.cancel();
+  }
+
+  void _onBarExit(PointerExitEvent event) {
+    _pointerOverBar = false;
+  }
+
+  void _toggleFullscreen() {
+    unawaited(context.read<PlayerCubit>().toggleFullscreen());
+  }
+
+  void _scheduleHide([Duration delay = _hideDelay]) {
+    _hideTimer?.cancel();
+    if (_pointerOverBar) return;
+    if (!context.read<PlayerCubit>().state.playback.isPlaying) return;
+    _hideTimer = Timer(delay, () {
+      if (!mounted) return;
+      if (context.read<PlayerCubit>().state.playback.isPlaying) _hide();
+    });
+  }
+
+  void _show() {
+    if (!_controlsVisible) setState(() => _controlsVisible = true);
+    _scheduleHide();
+  }
+
+  void _hide() {
+    _hideTimer?.cancel();
+    setState(() => _controlsVisible = false);
+  }
+
+  void _onPointerActivity(PointerEvent event) {
+    if (event.kind == PointerDeviceKind.touch) {
+      if (_controlsVisible) _scheduleHide();
+      return;
+    }
+    _show();
+  }
+
+  void _onTouchTap() {
+    if (_controlsVisible) {
+      _hide();
+    } else {
+      _show();
+    }
+  }
+
+  void _onPlayingChanged(BuildContext context, PlayerState state) {
+    if (state.playback.isPlaying) {
+      _scheduleHide();
+      return;
+    }
+    _hideTimer?.cancel();
+    setState(() => _controlsVisible = true);
   }
 
   void _seek(SeekDirection direction) {
@@ -51,6 +125,7 @@ class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
   @override
   void dispose() {
     _hintTimer?.cancel();
+    _hideTimer?.cancel();
     super.dispose();
   }
 
@@ -58,47 +133,94 @@ class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
   Widget build(BuildContext context) {
     final cubit = context.read<PlayerCubit>();
     final hint = _hint;
-    return ColoredBox(
-      color: AppColors.playerBackground,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          PlayerSurface(viewType: cubit.viewType, viewParams: cubit.viewParams),
-          PlayerVideoGestures(
-            onTouchTap: _toggleCenterControls,
-            onPointerTap: cubit.togglePlay,
-            onDoubleTap: _seek,
+    return BlocListener<PlayerCubit, PlayerState>(
+      listenWhen: (previous, current) =>
+          previous.playback.isPlaying != current.playback.isPlaying,
+      listener: _onPlayingChanged,
+      child: MouseRegion(
+        onExit: _onPointerExit,
+        cursor: _controlsVisible ? MouseCursor.defer : SystemMouseCursors.none,
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: _onPointerActivity,
+          onPointerMove: _onPointerActivity,
+          onPointerHover: _onPointerActivity,
+          child: ColoredBox(
+            color: AppColors.playerBackground,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                PlayerSurface(
+                  viewType: cubit.viewType,
+                  viewParams: cubit.viewParams,
+                ),
+                PlayerVideoGestures(
+                  onTouchTap: _onTouchTap,
+                  onPointerTap: cubit.togglePlay,
+                  onPointerDoubleTap: cubit.canToggleFullscreen
+                      ? _toggleFullscreen
+                      : null,
+                  onDoubleTap: _seek,
+                ),
+                if (hint != null) PlayerSeekHint(direction: hint),
+                BlocSelector<
+                  PlayerCubit,
+                  PlayerState,
+                  (PlaybackSnapshot, bool)
+                >(
+                  selector: (state) => (state.playback, state.isFullscreen),
+                  builder: (context, selected) {
+                    final (playback, isFullscreen) = selected;
+                    final shown = _controlsVisible || !playback.isPlaying;
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        PlayerControlsFade(
+                          visible: shown,
+                          child: PlayerCenterControls(
+                            isPlaying: playback.isPlaying,
+                            onTogglePlay: cubit.togglePlay,
+                            onSeekBackward: () => _seek(SeekDirection.backward),
+                            onSeekForward: () => _seek(SeekDirection.forward),
+                          ),
+                        ),
+                        if (playback.isBuffering)
+                          const PlayerBufferingOverlay(),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: MouseRegion(
+                            onEnter: _onBarEnter,
+                            onExit: _onBarExit,
+                            child: PlayerControlsFade(
+                              visible: shown,
+                              child: PlayerControlsBar(
+                                playback: playback,
+                                isFullscreen: isFullscreen,
+                              ),
+                            ),
+                          ),
+                        ),
+                        PlayerControlsFade(
+                          visible: shown,
+                          child: const SafeArea(
+                            child: Align(
+                              alignment: Alignment.topLeft,
+                              child: PlayerBackButton(
+                                color: AppColors.onPlayer,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
-          if (hint != null) PlayerSeekHint(direction: hint),
-          BlocSelector<PlayerCubit, PlayerState, (PlaybackSnapshot, bool)>(
-            selector: (state) => (state.playback, state.isFullscreen),
-            builder: (context, selected) {
-              final (playback, isFullscreen) = selected;
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (_centerControlsVisible)
-                    PlayerCenterControls(
-                      isPlaying: playback.isPlaying,
-                      onTogglePlay: cubit.togglePlay,
-                      onSeekBackward: () => _seek(SeekDirection.backward),
-                      onSeekForward: () => _seek(SeekDirection.forward),
-                    ),
-                  if (playback.isBuffering) const PlayerBufferingOverlay(),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: PlayerControlsBar(
-                      playback: playback,
-                      isFullscreen: isFullscreen,
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ],
+        ),
       ),
     );
   }

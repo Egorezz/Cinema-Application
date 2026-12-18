@@ -11,17 +11,20 @@ void main() {
 
   late int touchTaps;
   late int pointerTaps;
+  late int pointerDoubleTaps;
   late List<SeekDirection> doubleTaps;
 
   Future<void> pumpGestures(WidgetTester tester) async {
     touchTaps = 0;
     pointerTaps = 0;
+    pointerDoubleTaps = 0;
     doubleTaps = [];
     await tester.pumpWidget(
       MaterialApp(
         home: PlayerVideoGestures(
           onTouchTap: () => touchTaps++,
           onPointerTap: () => pointerTaps++,
+          onPointerDoubleTap: () => pointerDoubleTaps++,
           onDoubleTap: doubleTaps.add,
         ),
       ),
@@ -56,8 +59,7 @@ void main() {
   });
 
   testWidgets('TC32: a touch tap fires onTouchTap after the double-tap '
-      'timeout, mouse clicks fire onPointerTap at once and a mouse double '
-      'click never seeks', (tester) async {
+      'timeout', (tester) async {
     await pumpGestures(tester);
 
     await tester.tapAt(leftQuarter);
@@ -69,16 +71,54 @@ void main() {
 
     expect(touchTaps, 1);
     expect(pointerTaps, 0);
+    expect(pointerDoubleTaps, 0);
+  });
 
-    await tester.tapAt(rightQuarter, kind: PointerDeviceKind.mouse);
+  testWidgets('TC163: without a double-click handler a mouse click fires '
+      'onPointerTap at once', (tester) async {
+    pointerTaps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerVideoGestures(
+          onTouchTap: () {},
+          onPointerTap: () => pointerTaps++,
+          onDoubleTap: (_) {},
+        ),
+      ),
+    );
+
+    await tester.tapAt(leftQuarter, kind: PointerDeviceKind.mouse);
 
     expect(pointerTaps, 1);
+  });
 
-    await doubleTapAt(tester, rightQuarter, PointerDeviceKind.mouse);
+  testWidgets('TC59: a mouse click fires onPointerTap after the double-tap '
+      'timeout, a quick second click only onPointerDoubleTap, slow clicks '
+      'two taps', (tester) async {
+    await pumpGestures(tester);
+
+    await tester.tapAt(leftQuarter, kind: PointerDeviceKind.mouse);
+
+    expect(pointerTaps, 0);
+
+    await tester.pump(kDoubleTapTimeout);
+
+    expect(pointerTaps, 1);
+    expect(pointerDoubleTaps, 0);
+
+    await doubleTapAt(tester, leftQuarter, PointerDeviceKind.mouse);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(pointerTaps, 1);
+    expect(pointerDoubleTaps, 1);
+
+    await tester.tapAt(leftQuarter, kind: PointerDeviceKind.mouse);
+    await tester.pump(kDoubleTapTimeout * 2);
+    await tester.tapAt(leftQuarter, kind: PointerDeviceKind.mouse);
     await tester.pump(kDoubleTapTimeout);
 
     expect(pointerTaps, 3);
-    expect(touchTaps, 1);
+    expect(pointerDoubleTaps, 1);
     expect(doubleTaps, isEmpty);
   });
 }

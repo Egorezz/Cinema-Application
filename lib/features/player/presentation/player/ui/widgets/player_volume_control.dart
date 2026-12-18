@@ -1,4 +1,5 @@
 import 'package:cinema_app/core/l10n/player_strings.dart';
+import 'package:cinema_app/core/ui/theme/app_spacing.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/phone_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,19 +30,19 @@ class PlayerVolumeControl extends StatelessWidget {
           key: const Key('player_mute_button'),
           tooltip: _isMuted ? PlayerStrings.unmute : PlayerStrings.mute,
           onPressed: _onToggleMute,
+          visualDensity: VisualDensity.compact,
           icon: Icon(_isSilent ? Icons.volume_off : Icons.volume_up),
         ),
         if (!context.isPhoneScreen)
-          Flexible(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _sliderWidth),
-              child: Semantics(
-                label: PlayerStrings.volume,
-                child: Slider(
-                  key: const Key('player_volume_slider'),
-                  value: _isMuted ? 0 : _volume.clamp(0, 1).toDouble(),
-                  onChanged: _onVolumeChanged,
-                ),
+          SizedBox(
+            width: _sliderWidth,
+            child: Semantics(
+              label: PlayerStrings.volume,
+              child: Slider(
+                key: const Key('player_volume_slider'),
+                value: _isMuted ? 0 : _volume.clamp(0, 1).toDouble(),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s),
+                onChanged: _onVolumeChanged,
               ),
             ),
           ),
