@@ -14,6 +14,7 @@ class PlatformFullscreenServiceImpl implements FullscreenService {
 
   static const _changeEvent = 'fullscreenchange';
   static const _landscape = 'landscape';
+  static const _coarsePointerQuery = '(pointer: coarse)';
 
   final _changes = StreamController<bool>.broadcast();
   late final JSFunction _changeListener = ((Event _) => _onChange()).toJS;
@@ -62,6 +63,7 @@ class PlatformFullscreenServiceImpl implements FullscreenService {
   }
 
   Future<void> _lockLandscape() async {
+    if (!window.matchMedia(_coarsePointerQuery).matches) return;
     if (!window.screen.has('orientation')) return;
     try {
       await window.screen.orientation.lock(_landscape).toDart;

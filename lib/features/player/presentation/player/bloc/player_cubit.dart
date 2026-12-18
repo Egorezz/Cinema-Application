@@ -15,7 +15,7 @@ class PlayerCubit extends Cubit<PlayerState> {
     required this._getVideoSources,
     required this._engine,
     required this._fullscreen,
-  }) : super(const PlayerState()) {
+  }) : super(PlayerState(isFullscreen: _fullscreen.isFullscreen)) {
     _subscriptions = [
       _engine.snapshots.listen(
         (snapshot) => _emit(state.copyWith(playback: snapshot)),
