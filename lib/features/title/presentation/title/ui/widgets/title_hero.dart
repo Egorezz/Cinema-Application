@@ -97,6 +97,7 @@ class TitleHero extends StatelessWidget {
           );
     return Stack(
       key: const Key('title_hero'),
+      clipBehavior: Clip.none,
       children: [
         if (_details.backdropPath case final backdrop?)
           Positioned.fill(
@@ -128,7 +129,7 @@ class TitleHero extends StatelessWidget {
         const Positioned(
           left: 0,
           right: 0,
-          bottom: 0,
+          bottom: -TitleSheetEdge.seamOverlap,
           child: TitleSheetEdge(key: Key('title_sheet_edge')),
         ),
       ],

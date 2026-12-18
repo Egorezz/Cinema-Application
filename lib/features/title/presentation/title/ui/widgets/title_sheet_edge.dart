@@ -5,11 +5,12 @@ class TitleSheetEdge extends StatelessWidget {
   const TitleSheetEdge({super.key});
 
   static const double height = AppSpacing.l;
+  static const double seamOverlap = 1;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: height,
+      height: height + seamOverlap,
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: Theme.of(context).scaffoldBackgroundColor,

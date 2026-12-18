@@ -78,13 +78,14 @@ class TitleHeaderSkeleton extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Stack(
+          clipBehavior: Clip.none,
           children: [
             const Positioned.fill(child: TitleBackdrop.fallback),
             content,
             const Positioned(
               left: 0,
               right: 0,
-              bottom: 0,
+              bottom: -TitleSheetEdge.seamOverlap,
               child: TitleSheetEdge(),
             ),
           ],
