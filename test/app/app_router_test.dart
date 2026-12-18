@@ -388,6 +388,28 @@ void main() {
     expect(currentLocation(tester), '/title/42');
   });
 
+  testWidgets('5.3-TC12: changing ?season on the real title route keeps the '
+      'cubit and selects the new season', (tester) async {
+    final details = FakeTitleDetailsRepository(
+      result: const TitleDetails(
+        id: 7,
+        type: TitleType.series,
+        title: 'Тьма',
+        seasonNumbers: [1, 2],
+      ),
+    );
+    await pumpAt(tester, '/title/7', titleDetails: details);
+
+    routerOf(tester).go('/title/7?season=2');
+    await tester.pumpAndSettle();
+
+    final bar = tester.widget<TabBar>(find.byType(TabBar));
+    final index = bar.controller?.index;
+    expect(index == null ? null : (bar.tabs[index] as Tab).text, 'Сезон 2');
+    expect(details.calls, [7]);
+    expect(currentLocation(tester), '/title/7?season=2');
+  });
+
   for (final path in const [
     '/title/abc',
     '/title/0',

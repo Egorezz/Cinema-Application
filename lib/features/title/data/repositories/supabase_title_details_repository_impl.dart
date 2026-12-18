@@ -14,7 +14,7 @@ class SupabaseTitleDetailsRepositoryImpl implements TitleDetailsRepository {
 
   static const _columns =
       'id, type, title, original_title, overview, poster_path, backdrop_path, '
-      'year, rating, genres(id, name)';
+      'year, rating, genres(id, name), seasons(season_number)';
 
   final sb.SupabaseClient _client;
   final TitleDetailsMapper _mapper;

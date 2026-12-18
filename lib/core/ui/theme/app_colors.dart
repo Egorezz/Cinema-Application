@@ -10,6 +10,7 @@ abstract final class AppColors {
   static const textPrimary = Color(0xFF1C1B1F);
   static const textSecondary = Color(0xFF63626B);
   static const border = Color(0xFFD5D4DC);
+  static const shadow = Color(0x14000000);
   static const error = Color(0xFFB3261E);
   static const skeleton = Color(0xFFE3E3E8);
   static const header = Color(0xFF121214);

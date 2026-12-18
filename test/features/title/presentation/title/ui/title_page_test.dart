@@ -43,6 +43,7 @@ void main() {
     WidgetTester tester,
     TitleState state, {
     Size size = const Size(800, 1200),
+    String location = '/title/7',
   }) async {
     tester.view
       ..physicalSize = size
@@ -50,7 +51,7 @@ void main() {
     addTearDown(tester.view.reset);
     when(() => cubit.state).thenReturn(state);
     final router = GoRouter(
-      initialLocation: '/title/7',
+      initialLocation: location,
       routes: [
         GoRoute(
           path: AppRoutes.home,
@@ -58,9 +59,13 @@ void main() {
         ),
         GoRoute(
           path: AppRoutes.title,
-          builder: (context, _) => BlocProvider<TitleCubit>.value(
+          builder: (context, state) => BlocProvider<TitleCubit>.value(
             value: cubit,
-            child: const TitlePage(),
+            child: TitlePage(
+              selectedSeason: int.tryParse(
+                state.uri.queryParameters[AppRoutes.seasonParam] ?? '',
+              ),
+            ),
           ),
         ),
       ],
@@ -248,5 +253,142 @@ void main() {
 
     expect(router.state.uri.toString(), AppRoutes.home);
     expect(find.text('home'), findsOneWidget);
+  });
+
+  TitleState series(List<int> seasons, {TitleType type = TitleType.series}) =>
+      TitleState(
+        status: TitleStatus.success,
+        details: TitleDetails(
+          id: 7,
+          type: type,
+          title: 'Тьма',
+          seasonNumbers: seasons,
+        ),
+      );
+
+  const dropdown = Key('season_dropdown');
+
+  String? selectedTab(WidgetTester tester) {
+    final bar = tester.widget<TabBar>(find.byType(TabBar));
+    final index = bar.controller?.index;
+    final tab = index == null ? null : bar.tabs[index];
+    return tab is Tab ? tab.text : null;
+  }
+
+  String? dropdownText(WidgetTester tester) => tester
+      .widget<Text>(
+        find.descendant(of: find.byKey(dropdown), matching: find.byType(Text)),
+      )
+      .data;
+
+  testWidgets('5.3-TC4: up to 6 seasons are tabs in display order and the '
+      'season from the URL is selected', (tester) async {
+    await pumpPage(
+      tester,
+      series(const [1, 2, 0]),
+      location: '/title/7?season=2',
+    );
+
+    for (final label in ['Сезон 1', 'Сезон 2', 'Спецвыпуски']) {
+      expect(
+        find.descendant(of: find.byType(TabBar), matching: find.text(label)),
+        findsOneWidget,
+        reason: label,
+      );
+    }
+    expect(selectedTab(tester), 'Сезон 2');
+    expect(find.byKey(dropdown), findsNothing);
+  });
+
+  testWidgets('5.3-TC5: more than 6 seasons incl. specials is a dropdown, '
+      'exactly 6 are tabs', (tester) async {
+    await pumpPage(tester, series(const [1, 2, 3, 4, 5, 6, 0]));
+
+    expect(find.byKey(dropdown), findsOneWidget);
+    expect(find.byType(TabBar), findsNothing);
+
+    await pumpPage(tester, series(const [1, 2, 3, 4, 5, 0]));
+
+    expect(find.byType(TabBar), findsOneWidget);
+    expect(find.byKey(dropdown), findsNothing);
+  });
+
+  testWidgets('5.3-TC6: tapping a tab puts the season into the URL without '
+      'reloading the page', (tester) async {
+    final router = await pumpPage(tester, series(const [1, 2]));
+
+    await tester.tap(find.byKey(const Key('season_tab_2')));
+    await tester.pumpAndSettle();
+
+    expect(router.state.uri.toString(), '/title/7?season=2');
+    expect(selectedTab(tester), 'Сезон 2');
+    expect(find.byKey(const Key('title_header')), findsOneWidget);
+    expect(find.byKey(const Key('title_header_skeleton')), findsNothing);
+    verifyNever(() => cubit.load());
+  });
+
+  for (final location in const [
+    '/title/7?season=9',
+    '/title/7?season=-1',
+    '/title/7?season=abc',
+  ]) {
+    testWidgets('5.3-TC7: $location falls back to the first season and '
+        'keeps the URL', (tester) async {
+      final router = await pumpPage(
+        tester,
+        series(const [1, 2]),
+        location: location,
+      );
+
+      expect(selectedTab(tester), 'Сезон 1');
+      expect(router.state.uri.toString(), location);
+    });
+  }
+
+  testWidgets('5.3-TC10: an outside URL change moves the selected tab '
+      'without reloading', (tester) async {
+    final router = await pumpPage(
+      tester,
+      series(const [1, 2]),
+      location: '/title/7?season=2',
+    );
+
+    router.go('/title/7?season=1');
+    await tester.pumpAndSettle();
+
+    expect(selectedTab(tester), 'Сезон 1');
+    verifyNever(() => cubit.load());
+  });
+
+  testWidgets('5.3-TC11: picking a dropdown season updates the URL and an '
+      'outside URL change updates the dropdown', (tester) async {
+    final router = await pumpPage(
+      tester,
+      series(const [1, 2, 3, 4, 5, 6, 7]),
+      location: '/title/7?season=1',
+    );
+
+    await tester.tap(find.byKey(dropdown));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('season_item_3')));
+    await tester.pumpAndSettle();
+
+    expect(router.state.uri.toString(), '/title/7?season=3');
+
+    router.go('/title/7?season=5');
+    await tester.pumpAndSettle();
+
+    expect(dropdownText(tester), 'Сезон 5');
+  });
+
+  testWidgets('5.3-TC8: a movie and a series without seasons show no '
+      'picker', (tester) async {
+    await pumpPage(tester, series(const [1], type: TitleType.movie));
+
+    expect(find.byKey(const Key('title_season_picker')), findsNothing);
+
+    await pumpPage(tester, series(const []));
+
+    expect(find.byKey(const Key('title_season_picker')), findsNothing);
   });
 }
