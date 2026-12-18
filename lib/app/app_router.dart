@@ -106,6 +106,9 @@ class AppRouter {
             if (id == null) {
               return NotFoundPage(path: state.uri.toString());
             }
+            final season = int.tryParse(
+              state.uri.queryParameters[AppRoutes.seasonParam] ?? '',
+            );
             return BlocProvider(
               key: ValueKey('title_$id'),
               create: (_) {
@@ -113,8 +116,9 @@ class AppRouter {
                 unawaited(cubit.load());
                 return cubit;
               },
-              child: const TitlePage(
-                headerActions: [CatalogNavAction(), AuthHeaderAction()],
+              child: TitlePage(
+                selectedSeason: season,
+                headerActions: const [CatalogNavAction(), AuthHeaderAction()],
               ),
             );
           },

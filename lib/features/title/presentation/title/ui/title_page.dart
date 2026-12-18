@@ -3,6 +3,8 @@ import 'package:cinema_app/core/l10n/title_strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/ui/theme/app_spacing.dart';
 import 'package:cinema_app/core/ui/widgets/widgets.dart';
+import 'package:cinema_app/features/catalog/domain/entities/title_type.dart';
+import 'package:cinema_app/features/title/domain/entities/title_details.dart';
 import 'package:cinema_app/features/title/domain/failures/title_failure.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_state.dart';
@@ -12,9 +14,19 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 class TitlePage extends StatelessWidget {
-  const TitlePage({super.key, this._headerActions = const []});
+  const TitlePage({
+    super.key,
+    this._selectedSeason,
+    this._headerActions = const [],
+  });
 
+  final int? _selectedSeason;
   final List<Widget> _headerActions;
+
+  int _effectiveSeason(TitleDetails details) => switch (_selectedSeason) {
+    final season? when details.seasonNumbers.contains(season) => season,
+    _ => details.seasonNumbers.first,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +67,28 @@ class TitlePage extends StatelessWidget {
                 null => const SliverToBoxAdapter(child: SizedBox.shrink()),
               },
             },
+            if (state.details case final details?
+                when state.status == TitleStatus.success &&
+                    details.type == TitleType.series &&
+                    details.seasonNumbers.isNotEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.l),
+                  child: ContentContainer(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TitleSeasonPicker(
+                        key: const Key('title_season_picker'),
+                        seasonNumbers: details.seasonNumbers,
+                        selected: _effectiveSeason(details),
+                        onSelected: (season) => context.go(
+                          AppRoutes.titleLocation(details.id, season: season),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl)),
           ],
         ),
