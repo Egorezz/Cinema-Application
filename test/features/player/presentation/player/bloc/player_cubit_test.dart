@@ -26,16 +26,19 @@ void main() {
 
   late FakeVideoSourceRepository repository;
   late FakePlaybackEngine engine;
+  late FakeFullscreenService fullscreen;
 
   setUp(() {
     repository = FakeVideoSourceRepository(result: [hls, mp4]);
     engine = FakePlaybackEngine();
+    fullscreen = FakeFullscreenService();
   });
 
   PlayerCubit build() => PlayerCubit(
     target: const EpisodeTarget(7),
     getVideoSources: GetVideoSources(repository: repository),
     engine: engine,
+    fullscreen: fullscreen,
   );
 
   blocTest<PlayerCubit, PlayerState>(
@@ -262,10 +265,69 @@ void main() {
     verify: (_) => expect(engine.playCalls, 0),
   );
 
-  test('TC27: enterNativeFullscreen delegates to the engine', () async {
-    final cubit = build()..enterNativeFullscreen();
+  test('TC39: toggle enters document fullscreen when supported and native '
+      'fullscreen is unavailable', () async {
+    final cubit = build();
 
-    expect(engine.nativeFullscreenCalls, 1);
+    await cubit.toggleFullscreen();
+
+    expect(fullscreen.enterCalls, 1);
+    expect(engine.nativeFullscreenCalls, 0);
     await cubit.close();
+  });
+
+  test('TC48: toggle exits fullscreen when already fullscreen', () async {
+    fullscreen.isFullscreen = true;
+    final cubit = build();
+
+    await cubit.toggleFullscreen();
+
+    expect(fullscreen.exitCalls, 1);
+    expect(fullscreen.enterCalls, 0);
+    fullscreen.isFullscreen = false;
+    await cubit.close();
+  });
+
+  blocTest<PlayerCubit, PlayerState>(
+    'TC40: browser fullscreen changes drive isFullscreen',
+    build: build,
+    act: (cubit) async {
+      fullscreen.emit(fullscreen: true);
+      await Future<void>.delayed(Duration.zero);
+      fullscreen.emit(fullscreen: false);
+    },
+    expect: () => const [PlayerState(isFullscreen: true), PlayerState()],
+  );
+
+  test(
+    'TC41: toggle opens native fullscreen when the engine supports it',
+    () async {
+      engine.canEnterNativeFullscreenResult = true;
+      final cubit = build();
+
+      await cubit.toggleFullscreen();
+
+      expect(engine.nativeFullscreenCalls, 1);
+      expect(fullscreen.enterCalls, 0);
+      await cubit.close();
+    },
+  );
+
+  test('TC161: starts in fullscreen when the document already is', () async {
+    fullscreen.isFullscreen = true;
+    final cubit = build();
+
+    expect(cubit.state.isFullscreen, isTrue);
+    await cubit.close();
+  });
+
+  test('TC42: close exits fullscreen and disposes the service', () async {
+    fullscreen.isFullscreen = true;
+    final cubit = build();
+
+    await cubit.close();
+
+    expect(fullscreen.exitCalls, 1);
+    expect(fullscreen.disposeCalls, 1);
   });
 }

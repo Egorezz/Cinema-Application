@@ -10,7 +10,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 class PlayerControlsBar extends StatelessWidget {
-  const PlayerControlsBar({required this._playback, super.key});
+  const PlayerControlsBar({
+    required this._playback,
+    required this._isFullscreen,
+    super.key,
+  });
 
   static const double _playBlockWidth = 64;
   static const double _playIconSize = 36;
@@ -20,6 +24,7 @@ class PlayerControlsBar extends StatelessWidget {
   );
 
   final PlaybackSnapshot _playback;
+  final bool _isFullscreen;
 
   @override
   Widget build(BuildContext context) {
@@ -92,12 +97,18 @@ class PlayerControlsBar extends StatelessWidget {
                                 onVolumeChanged: cubit.setVolume,
                               ),
                             ),
-                          if (cubit.canEnterNativeFullscreen)
+                          if (cubit.canToggleFullscreen)
                             IconButton(
                               key: const Key('player_fullscreen_button'),
-                              tooltip: PlayerStrings.fullscreen,
-                              onPressed: cubit.enterNativeFullscreen,
-                              icon: const Icon(Icons.fullscreen),
+                              tooltip: _isFullscreen
+                                  ? PlayerStrings.exitFullscreen
+                                  : PlayerStrings.fullscreen,
+                              onPressed: cubit.toggleFullscreen,
+                              icon: Icon(
+                                _isFullscreen
+                                    ? Icons.fullscreen_exit
+                                    : Icons.fullscreen,
+                              ),
                             ),
                         ],
                       ),

@@ -5,6 +5,7 @@ import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/domain/entities/video_source.dart';
 import 'package:cinema_app/features/player/domain/failures/player_failure.dart';
 import 'package:cinema_app/features/player/domain/repositories/video_source_repository.dart';
+import 'package:cinema_app/features/player/domain/services/fullscreen_service.dart';
 import 'package:cinema_app/features/player/domain/services/playback_engine.dart';
 
 class FakeVideoSourceRepository implements VideoSourceRepository {
@@ -86,5 +87,39 @@ class FakePlaybackEngine implements PlaybackEngine {
   Future<void> dispose() async {
     disposeCalls++;
     await Future.wait([snapshotController.close(), failureController.close()]);
+  }
+}
+
+class FakeFullscreenService implements FullscreenService {
+  final _changes = StreamController<bool>.broadcast();
+
+  @override
+  bool isSupported = true;
+
+  @override
+  bool isFullscreen = false;
+
+  int enterCalls = 0;
+  int exitCalls = 0;
+  int disposeCalls = 0;
+
+  void emit({required bool fullscreen}) {
+    isFullscreen = fullscreen;
+    _changes.add(fullscreen);
+  }
+
+  @override
+  Stream<bool> get changes => _changes.stream;
+
+  @override
+  Future<void> enter() async => enterCalls++;
+
+  @override
+  Future<void> exit() async => exitCalls++;
+
+  @override
+  Future<void> dispose() async {
+    disposeCalls++;
+    await _changes.close();
   }
 }

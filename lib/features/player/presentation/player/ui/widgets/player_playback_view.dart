@@ -70,27 +70,33 @@ class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
             onDoubleTap: _seek,
           ),
           if (hint != null) PlayerSeekHint(direction: hint),
-          BlocSelector<PlayerCubit, PlayerState, PlaybackSnapshot>(
-            selector: (state) => state.playback,
-            builder: (context, playback) => Stack(
-              fit: StackFit.expand,
-              children: [
-                if (_centerControlsVisible)
-                  PlayerCenterControls(
-                    isPlaying: playback.isPlaying,
-                    onTogglePlay: cubit.togglePlay,
-                    onSeekBackward: () => _seek(SeekDirection.backward),
-                    onSeekForward: () => _seek(SeekDirection.forward),
+          BlocSelector<PlayerCubit, PlayerState, (PlaybackSnapshot, bool)>(
+            selector: (state) => (state.playback, state.isFullscreen),
+            builder: (context, selected) {
+              final (playback, isFullscreen) = selected;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (_centerControlsVisible)
+                    PlayerCenterControls(
+                      isPlaying: playback.isPlaying,
+                      onTogglePlay: cubit.togglePlay,
+                      onSeekBackward: () => _seek(SeekDirection.backward),
+                      onSeekForward: () => _seek(SeekDirection.forward),
+                    ),
+                  if (playback.isBuffering) const PlayerBufferingOverlay(),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: PlayerControlsBar(
+                      playback: playback,
+                      isFullscreen: isFullscreen,
+                    ),
                   ),
-                if (playback.isBuffering) const PlayerBufferingOverlay(),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: PlayerControlsBar(playback: playback),
-                ),
-              ],
-            ),
+                ],
+              );
+            },
           ),
         ],
       ),
