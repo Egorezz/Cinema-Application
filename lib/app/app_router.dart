@@ -28,6 +28,7 @@ import 'package:cinema_app/features/catalog/presentation/titles/ui/titles_page.d
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/player_page.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/episodes_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/ui/title_page.dart';
 import 'package:flutter/foundation.dart';
@@ -116,9 +117,18 @@ class AppRouter {
                 unawaited(cubit.load());
                 return cubit;
               },
-              child: TitlePage(
-                selectedSeason: season,
-                headerActions: const [CatalogNavAction(), AuthHeaderAction()],
+              child: BlocSelector<AuthCubit, AuthState, String?>(
+                selector: (state) => state.user?.id,
+                builder: (context, viewerId) => TitlePage(
+                  episodesCubitFactory: (titleId, seasonNumber) =>
+                      _locator<EpisodesCubit>(
+                        param1: titleId,
+                        param2: seasonNumber,
+                      ),
+                  viewerId: viewerId,
+                  selectedSeason: season,
+                  headerActions: const [CatalogNavAction(), AuthHeaderAction()],
+                ),
               ),
             );
           },

@@ -1,0 +1,22 @@
+import 'package:cinema_app/features/title/domain/entities/episode.dart';
+import 'package:cinema_app/features/title/domain/failures/title_failure.dart';
+import 'package:cinema_app/features/title/domain/repositories/episodes_repository.dart';
+
+class FakeEpisodesRepository implements EpisodesRepository {
+  FakeEpisodesRepository({this.result = const []});
+
+  List<Episode> result;
+  TitleFailure? failure;
+  final List<(int, int)> calls = [];
+
+  @override
+  Future<List<Episode>> getSeasonEpisodes({
+    required int titleId,
+    required int seasonNumber,
+  }) async {
+    calls.add((titleId, seasonNumber));
+    final error = failure;
+    if (error != null) throw error;
+    return result;
+  }
+}

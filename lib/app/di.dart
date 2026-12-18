@@ -47,9 +47,14 @@ import 'package:cinema_app/features/player/domain/repositories/video_source_repo
 import 'package:cinema_app/features/player/domain/services/playback_engine.dart';
 import 'package:cinema_app/features/player/domain/usecases/get_video_sources.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
+import 'package:cinema_app/features/title/data/mappers/episode_mapper.dart';
+import 'package:cinema_app/features/title/data/repositories/supabase_episodes_repository_impl.dart';
 import 'package:cinema_app/features/title/data/repositories/supabase_title_details_repository_impl.dart';
+import 'package:cinema_app/features/title/domain/repositories/episodes_repository.dart';
 import 'package:cinema_app/features/title/domain/repositories/title_details_repository.dart';
+import 'package:cinema_app/features/title/domain/usecases/get_season_episodes.dart';
 import 'package:cinema_app/features/title/domain/usecases/get_title_details.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/episodes_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
 import 'package:get_it/get_it.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
@@ -78,6 +83,12 @@ class AppDependencies {
       )
       ..registerSingleton<TitleDetailsRepository>(
         SupabaseTitleDetailsRepositoryImpl(client),
+      )
+      ..registerSingleton<EpisodesRepository>(
+        SupabaseEpisodesRepositoryImpl(
+          client,
+          mapper: EpisodeMapper(clock: _locator<Clock>()),
+        ),
       )
       ..registerSingleton<VideoSourceRepository>(
         SupabaseVideoSourceRepositoryImpl(client),
@@ -251,6 +262,16 @@ class AppDependencies {
         (titleId, _) => TitleCubit(
           titleId: titleId,
           getTitleDetails: _locator<GetTitleDetails>(),
+        ),
+      )
+      ..registerLazySingleton(
+        () => GetSeasonEpisodes(repository: _locator<EpisodesRepository>()),
+      )
+      ..registerFactoryParam<EpisodesCubit, int, int>(
+        (titleId, seasonNumber) => EpisodesCubit(
+          titleId: titleId,
+          seasonNumber: seasonNumber,
+          getSeasonEpisodes: _locator<GetSeasonEpisodes>(),
         ),
       );
   }
