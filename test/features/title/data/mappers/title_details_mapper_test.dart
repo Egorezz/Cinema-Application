@@ -105,4 +105,34 @@ void main() {
       expect(() => mapper.fromRow(row(overrides)), throwsFormatException);
     });
   }
+
+  test('5.3-TC1: seasons are sorted ascending with specials last; empty or '
+      'null seasons map to an empty list', () {
+    final details = mapper.fromRow(
+      row({
+        'seasons': [
+          {'season_number': 2},
+          {'season_number': 0},
+          {'season_number': 1},
+        ],
+      }),
+    );
+
+    expect(details.seasonNumbers, [1, 2, 0]);
+    expect(
+      mapper.fromRow(row({'seasons': <Object?>[]})).seasonNumbers,
+      isEmpty,
+    );
+    expect(mapper.fromRow(row({'seasons': null})).seasonNumbers, isEmpty);
+  });
+
+  test('5.3-TC2: a non-numeric season number throws FormatException', () {
+    final malformed = row({
+      'seasons': [
+        {'season_number': 'x'},
+      ],
+    });
+
+    expect(() => mapper.fromRow(malformed), throwsFormatException);
+  });
 }

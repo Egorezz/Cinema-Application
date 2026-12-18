@@ -71,8 +71,8 @@ void main() {
     return builder.calls;
   }
 
-  test('TC5: getById(5) selects the published title with embedded genres '
-      'and maps the row', () async {
+  test('5.3-TC3 (TC5): getById(5) selects the published title with embedded '
+      'genres and seasons and maps the row', () async {
     final calls = stubTitles(
       () async => {
         'id': 5,
@@ -94,7 +94,8 @@ void main() {
 
     const select =
         'select(id, type, title, original_title, overview, poster_path, '
-        'backdrop_path, year, rating, genres(id, name))';
+        'backdrop_path, year, rating, genres(id, name), '
+        'seasons(season_number))';
     expect(calls, [
       select,
       'eq(id, 5)',

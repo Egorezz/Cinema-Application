@@ -13,6 +13,7 @@ class TitleDetails extends Equatable {
     this.year,
     this.rating,
     this.genres = const [],
+    this.seasonNumbers = const [],
   });
 
   final int id;
@@ -25,6 +26,7 @@ class TitleDetails extends Equatable {
   final int? year;
   final double? rating;
   final List<String> genres;
+  final List<int> seasonNumbers;
 
   @override
   List<Object?> get props => [
@@ -38,5 +40,6 @@ class TitleDetails extends Equatable {
     year,
     rating,
     genres,
+    seasonNumbers,
   ];
 }

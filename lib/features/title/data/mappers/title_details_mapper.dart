@@ -17,6 +17,7 @@ class TitleDetailsMapper {
       year: _intOrNull(row['year']),
       rating: _rating(row['rating']),
       genres: _genres(row['genres']),
+      seasonNumbers: _seasons(row['seasons']),
     );
   }
 
@@ -47,6 +48,20 @@ class TitleDetailsMapper {
   String _genreName(Object? genre) => genre is Map
       ? _string(genre['name'])
       : throw FormatException('genre is not an object: $genre');
+
+  List<int> _seasons(Object? value) {
+    if (value == null) return const [];
+    if (value is! List) {
+      throw FormatException('seasons is not a list: $value');
+    }
+    final numbers = [for (final season in value) _seasonNumber(season)];
+    final regular = numbers.where((n) => n != 0).toList()..sort();
+    return [...regular, if (numbers.contains(0)) 0];
+  }
+
+  int _seasonNumber(Object? season) => season is Map
+      ? _int(season['season_number'])
+      : throw FormatException('season is not an object: $season');
 
   TitleType _type(Object? value) => switch (value) {
     'movie' => TitleType.movie,
