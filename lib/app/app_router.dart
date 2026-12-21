@@ -31,6 +31,7 @@ import 'package:cinema_app/features/player/presentation/player/ui/player_page.da
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/episodes_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/title_share_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/watch_button_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/ui/title_page.dart';
 import 'package:flutter/foundation.dart';
@@ -115,19 +116,28 @@ class AppRouter {
                 unawaited(cubit.load());
                 return cubit;
               },
-              child: BlocSelector<AuthCubit, AuthState, String?>(
-                selector: (state) => state.user?.id,
-                builder: (context, viewerId) => TitlePage(
-                  episodesCubitFactory: (titleId, seasonNumber) =>
-                      _locator<EpisodesCubit>(
-                        param1: titleId,
-                        param2: seasonNumber,
-                      ),
-                  watchButtonCubitFactory: (titleId, type) =>
-                      _locator<WatchButtonCubit>(param1: titleId, param2: type),
-                  viewerId: viewerId,
-                  selectedSeason: season,
-                  headerActions: const [CatalogNavAction(), AuthHeaderAction()],
+              child: BlocProvider(
+                create: (_) => _locator<TitleShareCubit>(),
+                child: BlocSelector<AuthCubit, AuthState, String?>(
+                  selector: (state) => state.user?.id,
+                  builder: (context, viewerId) => TitlePage(
+                    episodesCubitFactory: (titleId, seasonNumber) =>
+                        _locator<EpisodesCubit>(
+                          param1: titleId,
+                          param2: seasonNumber,
+                        ),
+                    watchButtonCubitFactory: (titleId, type) =>
+                        _locator<WatchButtonCubit>(
+                          param1: titleId,
+                          param2: type,
+                        ),
+                    viewerId: viewerId,
+                    selectedSeason: season,
+                    headerActions: const [
+                      CatalogNavAction(),
+                      AuthHeaderAction(),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -226,13 +236,18 @@ class AppRouter {
     PlayerTarget Function(int id) target,
   ) {
     if (id == null) return NotFoundPage(path: state.uri.toString());
+    final startAt = AppRoutes.startAtOf(state.uri.queryParameters);
     return BlocProvider(
       create: (_) {
         final cubit = _locator<PlayerCubit>(param1: target(id));
-        unawaited(cubit.load());
+        unawaited(cubit.load(startAt: startAt));
         return cubit;
       },
-      child: PlayerTargetSync(target: target(id), child: const PlayerPage()),
+      child: PlayerTargetSync(
+        target: target(id),
+        startAt: startAt,
+        child: const PlayerPage(),
+      ),
     );
   }
 }
