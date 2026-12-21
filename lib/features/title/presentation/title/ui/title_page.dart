@@ -11,6 +11,7 @@ import 'package:cinema_app/features/title/domain/failures/title_failure.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/episodes_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_state.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/watch_button_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/ui/widgets/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 class TitlePage extends StatelessWidget {
   const TitlePage({
     required this._episodesCubitFactory,
+    required this._watchButtonCubitFactory,
     super.key,
     this._viewerId,
     this._selectedSeason,
@@ -26,6 +28,7 @@ class TitlePage extends StatelessWidget {
   });
 
   final EpisodesCubitFactory _episodesCubitFactory;
+  final WatchButtonCubitFactory _watchButtonCubitFactory;
   final String? _viewerId;
   final int? _selectedSeason;
   final List<Widget> _headerActions;
@@ -69,6 +72,22 @@ class TitlePage extends StatelessWidget {
                   child: TitleHeader(
                     key: const Key('title_header'),
                     details: details,
+                    action: BlocProvider<WatchButtonCubit>(
+                      key: ValueKey(
+                        'watch_${details.id}_${_viewerId ?? 'guest'}',
+                      ),
+                      create: (_) {
+                        final cubit = _watchButtonCubitFactory(
+                          details.id,
+                          details.type,
+                        );
+                        unawaited(cubit.load());
+                        return cubit;
+                      },
+                      child: const TitleWatchButton(
+                        key: Key('title_watch_button_slot'),
+                      ),
+                    ),
                   ),
                 ),
                 null => const SliverToBoxAdapter(child: SizedBox.shrink()),

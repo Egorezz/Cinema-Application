@@ -12,6 +12,9 @@ abstract final class TitleStrings {
   static const comingSoon = 'Скоро';
   static const noEpisodes = 'Серий пока нет';
 
+  static const watch = 'Смотреть';
+  static const continueWatching = 'Продолжить';
+
   static String season(int number) => number == 0 ? specials : 'Сезон $number';
 
   static String rating(double value) =>
@@ -26,6 +29,14 @@ abstract final class TitleStrings {
   static String releasesOn(DateTime date, {bool withYear = false}) => withYear
       ? 'Выйдет ${airDate(date)}'
       : 'Выйдет ${_twoDigits(date.day)}.${_twoDigits(date.month)}';
+
+  static String continueEpisode(int season, int episode) =>
+      'Продолжить S${season}E$episode';
+
+  static String episodeReleasesOn(DateTime date, {bool withYear = false}) =>
+      withYear
+      ? 'Серия выйдет ${airDate(date)}'
+      : 'Серия выйдет ${_twoDigits(date.day)}.${_twoDigits(date.month)}';
 
   static String airDate(DateTime date) =>
       '${_twoDigits(date.day)}.${_twoDigits(date.month)}.${date.year}';

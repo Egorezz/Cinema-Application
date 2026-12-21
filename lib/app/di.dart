@@ -31,6 +31,7 @@ import 'package:cinema_app/features/auth/presentation/reset_password/bloc/reset_
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
 import 'package:cinema_app/features/catalog/data/repositories/supabase_home_repository_impl.dart';
 import 'package:cinema_app/features/catalog/data/repositories/supabase_titles_repository_impl.dart';
+import 'package:cinema_app/features/catalog/domain/entities/title_type.dart';
 import 'package:cinema_app/features/catalog/domain/repositories/home_repository.dart';
 import 'package:cinema_app/features/catalog/domain/repositories/titles_repository.dart';
 import 'package:cinema_app/features/catalog/domain/usecases/get_catalog_genres.dart';
@@ -53,14 +54,19 @@ import 'package:cinema_app/features/player/domain/usecases/get_episode_navigatio
 import 'package:cinema_app/features/player/domain/usecases/get_video_sources.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/title/data/mappers/episode_mapper.dart';
+import 'package:cinema_app/features/title/data/mappers/watch_target_mapper.dart';
 import 'package:cinema_app/features/title/data/repositories/supabase_episodes_repository_impl.dart';
 import 'package:cinema_app/features/title/data/repositories/supabase_title_details_repository_impl.dart';
+import 'package:cinema_app/features/title/data/repositories/supabase_watch_target_repository_impl.dart';
 import 'package:cinema_app/features/title/domain/repositories/episodes_repository.dart';
 import 'package:cinema_app/features/title/domain/repositories/title_details_repository.dart';
+import 'package:cinema_app/features/title/domain/repositories/watch_target_repository.dart';
 import 'package:cinema_app/features/title/domain/usecases/get_season_episodes.dart';
 import 'package:cinema_app/features/title/domain/usecases/get_title_details.dart';
+import 'package:cinema_app/features/title/domain/usecases/get_watch_target.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/episodes_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/watch_button_cubit.dart';
 import 'package:get_it/get_it.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
@@ -93,6 +99,12 @@ class AppDependencies {
         SupabaseEpisodesRepositoryImpl(
           client,
           mapper: const EpisodeMapper(clock: Clock()),
+        ),
+      )
+      ..registerSingleton<WatchTargetRepository>(
+        SupabaseWatchTargetRepositoryImpl(
+          client,
+          mapper: const WatchTargetMapper(clock: Clock()),
         ),
       )
       ..registerSingleton<VideoSourceRepository>(
@@ -281,6 +293,16 @@ class AppDependencies {
           titleId: titleId,
           seasonNumber: seasonNumber,
           getSeasonEpisodes: _locator<GetSeasonEpisodes>(),
+        ),
+      )
+      ..registerLazySingleton(
+        () => GetWatchTarget(repository: _locator<WatchTargetRepository>()),
+      )
+      ..registerFactoryParam<WatchButtonCubit, int, TitleType>(
+        (titleId, type) => WatchButtonCubit(
+          titleId: titleId,
+          type: type,
+          getWatchTarget: _locator<GetWatchTarget>(),
         ),
       );
   }

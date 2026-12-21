@@ -13,6 +13,7 @@ import 'package:cinema_app/features/player/domain/services/fullscreen_service.da
 import 'package:cinema_app/features/player/domain/services/playback_engine.dart';
 import 'package:cinema_app/features/title/domain/repositories/episodes_repository.dart';
 import 'package:cinema_app/features/title/domain/repositories/title_details_repository.dart';
+import 'package:cinema_app/features/title/domain/repositories/watch_target_repository.dart';
 import 'package:get_it/get_it.dart';
 
 import 'fake_auth_repository.dart';
@@ -22,6 +23,7 @@ import 'fake_player.dart';
 import 'fake_recovery_marker_repository.dart';
 import 'fake_title_details_repository.dart';
 import 'fake_titles_repository.dart';
+import 'fake_watch_target_repository.dart';
 
 class FakeAppLocator {
   const FakeAppLocator({
@@ -35,12 +37,14 @@ class FakeAppLocator {
     this._titlesRepository,
     this._titleDetailsRepository,
     this._episodesRepository,
+    this._watchTargetRepository,
   });
 
   final HomeRepository? _homeRepository;
   final TitlesRepository? _titlesRepository;
   final TitleDetailsRepository? _titleDetailsRepository;
   final EpisodesRepository? _episodesRepository;
+  final WatchTargetRepository? _watchTargetRepository;
 
   final AuthRepository? _authRepository;
   final UserRoleRepository? _roleRepository;
@@ -94,6 +98,9 @@ class FakeAppLocator {
       )
       ..registerSingleton<EpisodesRepository>(
         _episodesRepository ?? FakeEpisodesRepository(),
+      )
+      ..registerSingleton<WatchTargetRepository>(
+        _watchTargetRepository ?? FakeWatchTargetRepository(),
       )
       ..registerSingleton<VideoSourceRepository>(FakeVideoSourceRepository())
       ..registerSingleton<EpisodeNavigationRepository>(
