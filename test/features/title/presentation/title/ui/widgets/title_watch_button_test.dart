@@ -151,6 +151,7 @@ void main() {
 
       expect(find.text(label), findsOneWidget, reason: label);
       expect(isEnabled(tester), isFalse, reason: label);
+      expect(find.byIcon(Icons.play_arrow), findsNothing, reason: label);
     }
   });
 

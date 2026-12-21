@@ -42,7 +42,6 @@ class TitleWatchButton extends StatelessWidget {
         (WatchButtonStatus.success, final EpisodeWatchTarget target) =>
           AppButton.primary(
             key: _buttonKey,
-            icon: Icons.play_arrow,
             label: switch (target.airDate) {
               final date? => TitleStrings.episodeReleasesOn(
                 date,
