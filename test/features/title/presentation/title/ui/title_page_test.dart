@@ -1,16 +1,20 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cinema_app/core/l10n/strings.dart';
+import 'package:cinema_app/core/l10n/title_strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/ui/breakpoints.dart';
 import 'package:cinema_app/core/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/catalog/domain/entities/title_type.dart';
 import 'package:cinema_app/features/title/domain/entities/episode.dart';
+import 'package:cinema_app/features/title/domain/entities/link_share_outcome.dart';
 import 'package:cinema_app/features/title/domain/entities/title_details.dart';
 import 'package:cinema_app/features/title/domain/entities/watch_target.dart';
 import 'package:cinema_app/features/title/domain/failures/title_failure.dart';
+import 'package:cinema_app/features/title/domain/usecases/share_link.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/episodes_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/episodes_state.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/title_share_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_state.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/watch_button_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/watch_button_state.dart';
@@ -22,6 +26,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+
+import '../../../../../helpers/fake_link_share_service.dart';
 
 class _MockTitleCubit extends MockCubit<TitleState> implements TitleCubit;
 
@@ -50,8 +56,10 @@ void main() {
   late List<(int, int)> episodeRequests;
   late _MockWatchButtonCubit watchButtonCubit;
   late List<(int, TitleType)> watchRequests;
+  late FakeLinkShareService shareService;
 
   setUp(() {
+    shareService = FakeLinkShareService();
     cubit = _MockTitleCubit();
     when(() => cubit.retry()).thenAnswer((_) async {});
     episodesCubit = _MockEpisodesCubit();
@@ -100,20 +108,24 @@ void main() {
           path: AppRoutes.title,
           builder: (context, state) => BlocProvider<TitleCubit>.value(
             value: cubit,
-            child: ValueListenableBuilder<String?>(
-              valueListenable: viewerId,
-              builder: (context, id, _) => TitlePage(
-                episodesCubitFactory: (titleId, seasonNumber) {
-                  episodeRequests.add((titleId, seasonNumber));
-                  return episodesCubit;
-                },
-                watchButtonCubitFactory: (titleId, type) {
-                  watchRequests.add((titleId, type));
-                  return watchButtonCubit;
-                },
-                viewerId: id,
-                selectedSeason: int.tryParse(
-                  state.uri.queryParameters[AppRoutes.seasonParam] ?? '',
+            child: BlocProvider(
+              create: (_) =>
+                  TitleShareCubit(shareLink: ShareLink(service: shareService)),
+              child: ValueListenableBuilder<String?>(
+                valueListenable: viewerId,
+                builder: (context, id, _) => TitlePage(
+                  episodesCubitFactory: (titleId, seasonNumber) {
+                    episodeRequests.add((titleId, seasonNumber));
+                    return episodesCubit;
+                  },
+                  watchButtonCubitFactory: (titleId, type) {
+                    watchRequests.add((titleId, type));
+                    return watchButtonCubit;
+                  },
+                  viewerId: id,
+                  selectedSeason: int.tryParse(
+                    state.uri.queryParameters[AppRoutes.seasonParam] ?? '',
+                  ),
                 ),
               ),
             ),
@@ -493,4 +505,87 @@ void main() {
     expect(watchRequests, [(7, TitleType.series), (7, TitleType.series)]);
     verify(() => watchButtonCubit.load()).called(2);
   });
+
+  const movie = TitleState(
+    status: TitleStatus.success,
+    details: TitleDetails(id: 42, type: TitleType.movie, title: 'Синтел'),
+  );
+  const shareButton = Key('title_share_button');
+
+  Future<void> tapShare(WidgetTester tester) async {
+    await tester.tap(find.byKey(shareButton));
+    await tester.pump();
+    await tester.pump();
+  }
+
+  testWidgets('5.6-TC9: share sends the title link and shows the outcome', (
+    tester,
+  ) async {
+    await pumpPage(tester, movie, location: '/title/42');
+
+    await tapShare(tester);
+
+    expect(shareService.calls, [(title: 'Синтел', path: '/title/42')]);
+    expect(find.text(TitleStrings.linkCopied), findsOneWidget);
+
+    shareService.outcome = LinkShareOutcome.failed;
+    await tapShare(tester);
+
+    expect(find.text(TitleStrings.shareFailed), findsOneWidget);
+
+    ScaffoldMessenger.of(tester.element(find.byKey(const Key('title_page'))))
+        .removeCurrentSnackBar();
+    await tester.pumpAndSettle();
+    shareService.outcome = LinkShareOutcome.cancelled;
+    await tapShare(tester);
+
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('5.6-TC9a: without a watch button the share button is the only '
+      'action and starts at the title info edge', (tester) async {
+    when(() => watchButtonCubit.state)
+        .thenReturn(const WatchButtonState(status: WatchButtonStatus.failure));
+    await pumpPage(
+      tester,
+      movie,
+      location: '/title/42',
+      size: const Size(1280, 900),
+    );
+
+    expect(find.byKey(shareButton), findsOneWidget);
+    expect(find.byKey(const Key('title_watch_button')), findsNothing);
+    expect(
+      tester.getTopLeft(find.byKey(shareButton)).dx,
+      tester.getTopLeft(find.byKey(const Key('title_info'))).dx,
+    );
+  });
+
+  for (final (location, expected) in const [
+    ('/title/42?season=2', '/title/42?season=2'),
+    ('/title/42?season=5', '/title/42'),
+    ('/title/42', '/title/42'),
+  ]) {
+    testWidgets('5.6-TC10: a series on $location shares $expected', (
+      tester,
+    ) async {
+      await pumpPage(
+        tester,
+        const TitleState(
+          status: TitleStatus.success,
+          details: TitleDetails(
+            id: 42,
+            type: TitleType.series,
+            title: 'Тьма',
+            seasonNumbers: [1, 2],
+          ),
+        ),
+        location: location,
+      );
+
+      await tapShare(tester);
+
+      expect(shareService.calls.single.path, expected);
+    });
+  }
 }
