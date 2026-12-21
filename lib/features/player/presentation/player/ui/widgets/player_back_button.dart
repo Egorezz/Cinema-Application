@@ -14,14 +14,13 @@ class PlayerBackButton extends StatelessWidget {
   void _back(BuildContext context) {
     final cubit = context.read<PlayerCubit>();
     final navigation = cubit.state.navigation;
-    final location = switch (cubit.target) {
-      MovieTarget(:final titleId) => AppRoutes.titleLocation(titleId),
-      EpisodeTarget() when navigation.titleId != null =>
-        AppRoutes.titleLocation(
-          navigation.titleId!,
-          season: navigation.seasonNumber,
-        ),
-      EpisodeTarget() => AppRoutes.home,
+    final location = switch ((cubit.target, navigation.titleId)) {
+      (MovieTarget(:final titleId), _) => AppRoutes.titleLocation(titleId),
+      (EpisodeTarget(), final int titleId) => AppRoutes.titleLocation(
+        titleId,
+        season: navigation.seasonNumber,
+      ),
+      (EpisodeTarget(), null) => AppRoutes.home,
     };
     context.go(location);
   }
