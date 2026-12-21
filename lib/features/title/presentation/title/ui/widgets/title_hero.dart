@@ -10,9 +10,10 @@ import 'package:cinema_app/features/title/presentation/title/ui/widgets/title_sh
 import 'package:flutter/widgets.dart';
 
 class TitleHero extends StatelessWidget {
-  const TitleHero({required this._details, super.key});
+  const TitleHero({required this._details, super.key, this._action});
 
   final TitleDetails _details;
+  final Widget? _action;
 
   static double minHeightOf(ScreenSize size) => switch (size) {
     ScreenSize.mobile => 0,
@@ -63,6 +64,10 @@ class TitleHero extends StatelessWidget {
                     onDark: true,
                     centered: true,
                   ),
+                  if (_action case final action?) ...[
+                    const SizedBox(height: AppSpacing.l),
+                    action,
+                  ],
                 ],
               ),
             ),
@@ -83,10 +88,20 @@ class TitleHero extends StatelessWidget {
                       poster,
                       const SizedBox(width: AppSpacing.xl),
                       Expanded(
-                        child: TitleInfo(
-                          key: const Key('title_info'),
-                          details: _details,
-                          onDark: true,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TitleInfo(
+                              key: const Key('title_info'),
+                              details: _details,
+                              onDark: true,
+                            ),
+                            if (_action case final action?) ...[
+                              const SizedBox(height: AppSpacing.l),
+                              action,
+                            ],
+                          ],
                         ),
                       ),
                     ],

@@ -6,11 +6,14 @@ import 'package:cinema_app/core/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/catalog/domain/entities/title_type.dart';
 import 'package:cinema_app/features/title/domain/entities/episode.dart';
 import 'package:cinema_app/features/title/domain/entities/title_details.dart';
+import 'package:cinema_app/features/title/domain/entities/watch_target.dart';
 import 'package:cinema_app/features/title/domain/failures/title_failure.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/episodes_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/episodes_state.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_state.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/watch_button_cubit.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/watch_button_state.dart';
 import 'package:cinema_app/features/title/presentation/title/ui/title_page.dart';
 import 'package:cinema_app/features/title/presentation/title/ui/widgets/title_poster.dart';
 import 'package:flutter/foundation.dart';
@@ -24,6 +27,9 @@ class _MockTitleCubit extends MockCubit<TitleState> implements TitleCubit;
 
 class _MockEpisodesCubit extends MockCubit<EpisodesState>
     implements EpisodesCubit;
+
+class _MockWatchButtonCubit extends MockCubit<WatchButtonState>
+    implements WatchButtonCubit;
 
 void main() {
   const full = TitleDetails(
@@ -42,6 +48,8 @@ void main() {
   late _MockTitleCubit cubit;
   late _MockEpisodesCubit episodesCubit;
   late List<(int, int)> episodeRequests;
+  late _MockWatchButtonCubit watchButtonCubit;
+  late List<(int, TitleType)> watchRequests;
 
   setUp(() {
     cubit = _MockTitleCubit();
@@ -57,6 +65,15 @@ void main() {
     );
     when(() => episodesCubit.load()).thenAnswer((_) async {});
     episodeRequests = [];
+    watchButtonCubit = _MockWatchButtonCubit();
+    when(() => watchButtonCubit.state).thenReturn(
+      const WatchButtonState(
+        status: WatchButtonStatus.success,
+        target: MovieWatchTarget(titleId: 7, isContinuation: false),
+      ),
+    );
+    when(() => watchButtonCubit.load()).thenAnswer((_) async {});
+    watchRequests = [];
   });
 
   Future<GoRouter> pumpPage(
@@ -89,6 +106,10 @@ void main() {
                 episodesCubitFactory: (titleId, seasonNumber) {
                   episodeRequests.add((titleId, seasonNumber));
                   return episodesCubit;
+                },
+                watchButtonCubitFactory: (titleId, type) {
+                  watchRequests.add((titleId, type));
+                  return watchButtonCubit;
                 },
                 viewerId: id,
                 selectedSeason: int.tryParse(
@@ -449,5 +470,27 @@ void main() {
 
     expect(episodeRequests, [(7, 1), (7, 1)]);
     verify(() => episodesCubit.load()).called(2);
+  });
+
+  testWidgets('TC11: the header gets the watch button for the title and '
+      'reloads it when the viewer changes', (tester) async {
+    final viewer = ValueNotifier<String?>('user-a');
+    addTearDown(viewer.dispose);
+    await pumpPage(tester, series(const [1]), viewer: viewer);
+
+    expect(watchRequests, [(7, TitleType.series)]);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('title_header')),
+        matching: find.byKey(const Key('title_watch_button')),
+      ),
+      findsOneWidget,
+    );
+
+    viewer.value = null;
+    await tester.pump();
+
+    expect(watchRequests, [(7, TitleType.series), (7, TitleType.series)]);
+    verify(() => watchButtonCubit.load()).called(2);
   });
 }

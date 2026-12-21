@@ -19,3 +19,4 @@ export 'title_season_menu_item.dart';
 export 'title_season_menu_panel.dart';
 export 'title_season_picker.dart';
 export 'title_sheet_edge.dart';
+export 'title_watch_button.dart';
