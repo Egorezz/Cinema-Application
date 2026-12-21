@@ -13,6 +13,7 @@ import 'package:go_router/go_router.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
+import 'package:web/web.dart' as web;
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -103,6 +104,47 @@ void main() {
     expect(repository.currentUser, isNull);
 
     await Supabase.instance.dispose();
+  });
+
+  testWidgets('TC186: browser Back after sign-in leaves the guarded page', (
+    tester,
+  ) async {
+    await const SupabaseInitializer().initialize(config);
+    final repository = createRepository();
+    await repository.signOut();
+    try {
+      await tester.pumpWidget(
+        CinemaApp(locator: await createLocator(), initialLocation: '/about'),
+      );
+      await tester.pumpAndSettle();
+      final aboutPage = find.byKey(const Key('about_page'));
+      expect(aboutPage, findsOneWidget);
+
+      GoRouter.of(tester.element(aboutPage)).go('/watch/1');
+      await pumpUntilFound(tester, find.byKey(const Key('login_page')));
+      await tester.enterText(
+        find.byKey(const Key('login_email')),
+        'user@cinema.local',
+      );
+      await tester.enterText(
+        find.byKey(const Key('login_password')),
+        'user12345',
+      );
+      await tester.tap(find.byKey(const Key('login_submit')));
+      await pumpUntilFound(tester, find.byKey(const Key('player_page')));
+
+      web.window.history.back();
+      await pumpUntilFound(tester, aboutPage);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(aboutPage, findsOneWidget);
+      expect(find.byKey(const Key('login_page')), findsNothing);
+      expect(find.byKey(const Key('player_page')), findsNothing);
+    } finally {
+      await repository.signOut();
+      await Supabase.instance.dispose();
+    }
   });
 
   testWidgets('TC53: changed password replaces the old one and signs out', (

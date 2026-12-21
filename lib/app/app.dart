@@ -36,15 +36,21 @@ class _CinemaAppState extends State<CinemaApp> {
     super.initState();
     final locator = widget._locator;
     _authCubit = locator<AuthCubit>();
-    _sessionListenable = StreamListenable(locator<WatchSession>()());
-    _router = AppRouter(locator).build(
-      refreshListenable: _sessionListenable,
-      initialLocation: widget._initialLocation,
-    );
+    _sessionListenable = StreamListenable(locator<WatchSession>()())
+      ..addListener(_refreshRouterReplacingEntry);
+    _router = AppRouter(locator)
+        .build(initialLocation: widget._initialLocation);
+  }
+
+  void _refreshRouterReplacingEntry() {
+    final context = _router.routerDelegate.navigatorKey.currentContext;
+    if (context == null) return _router.refresh();
+    Router.neglect(context, _router.refresh);
   }
 
   @override
   void dispose() {
+    _sessionListenable.removeListener(_refreshRouterReplacingEntry);
     _router.dispose();
     _sessionListenable.dispose();
     unawaited(_authCubit.close());
