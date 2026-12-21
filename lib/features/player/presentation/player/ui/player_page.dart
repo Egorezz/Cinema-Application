@@ -1,6 +1,7 @@
 import 'package:cinema_app/core/l10n/player_strings.dart';
 import 'package:cinema_app/core/ui/theme/app_colors.dart';
 import 'package:cinema_app/core/ui/widgets/widgets.dart';
+import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_state.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/player_failure_message.dart';
@@ -14,9 +15,14 @@ class PlayerPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<PlayerCubit, PlayerState>(
-      buildWhen: (previous, current) => previous.status != current.status,
+      buildWhen: (previous, current) =>
+          previous.status != current.status ||
+          previous.navigation != current.navigation,
       builder: (context, state) {
         final isReady = state.status is PlayerReady;
+        final showsNavigation =
+            context.read<PlayerCubit>().target is EpisodeTarget &&
+            (state.status is PlayerNoSources || state.status is PlayerFailed);
         return Scaffold(
           key: const Key('player_page'),
           backgroundColor: isReady ? AppColors.playerBackground : null,
@@ -38,10 +44,17 @@ class PlayerPage extends StatelessWidget {
                 ),
               },
               if (!isReady)
-                const SafeArea(
+                SafeArea(
                   child: Align(
                     alignment: Alignment.topLeft,
-                    child: PlayerBackButton(),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const PlayerBackButton(),
+                        if (showsNavigation)
+                          PlayerEpisodeNavigation(navigation: state.navigation),
+                      ],
+                    ),
                   ),
                 ),
             ],

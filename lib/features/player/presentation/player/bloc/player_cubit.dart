@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:developer';
 
+import 'package:cinema_app/features/player/domain/entities/episode_navigation.dart';
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/domain/failures/player_failure.dart';
 import 'package:cinema_app/features/player/domain/services/fullscreen_service.dart';
 import 'package:cinema_app/features/player/domain/services/playback_engine.dart';
+import 'package:cinema_app/features/player/domain/usecases/get_episode_navigation.dart';
 import 'package:cinema_app/features/player/domain/usecases/get_video_sources.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_state.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -13,6 +15,7 @@ class PlayerCubit extends Cubit<PlayerState> {
   PlayerCubit({
     required this._target,
     required this._getVideoSources,
+    required this._getEpisodeNavigation,
     required this._engine,
     required this._fullscreen,
   }) : super(PlayerState(isFullscreen: _fullscreen.isFullscreen)) {
@@ -31,11 +34,15 @@ class PlayerCubit extends Cubit<PlayerState> {
 
   static const seekStep = Duration(seconds: 10);
 
-  final PlayerTarget _target;
+  PlayerTarget _target;
   final GetVideoSources _getVideoSources;
+  final GetEpisodeNavigation _getEpisodeNavigation;
   final PlaybackEngine _engine;
   final FullscreenService _fullscreen;
   late final List<StreamSubscription<Object>> _subscriptions;
+  int _loadGeneration = 0;
+
+  PlayerTarget get target => _target;
 
   String get viewType => _engine.viewType;
 
@@ -46,20 +53,38 @@ class PlayerCubit extends Cubit<PlayerState> {
   bool get canToggleFullscreen =>
       _engine.canEnterNativeFullscreen || _fullscreen.isSupported;
 
+  Future<void> open(PlayerTarget target) async {
+    if (target == _target) return;
+    _target = target;
+    await load();
+  }
+
   Future<void> load() async {
-    _emit(state.copyWith(status: const PlayerLoading()));
+    final generation = ++_loadGeneration;
+    final target = _target;
+    final keepsPlaybackView = state.status is PlayerReady;
+    _emit(
+      state.copyWith(
+        status: keepsPlaybackView ? state.status : const PlayerLoading(),
+        navigation: EpisodeNavigation.none,
+      ),
+    );
+    if (target case EpisodeTarget(:final episodeId)) {
+      unawaited(_loadNavigation(episodeId, generation));
+    }
     try {
-      final sources = await _getVideoSources(_target);
-      if (isClosed) return;
+      final sources = await _getVideoSources(target);
+      if (_isStale(generation)) return;
       if (sources.isEmpty) {
         _emit(state.copyWith(status: const PlayerNoSources()));
         return;
       }
       await _engine.load(sources.first);
-      if (isClosed || state.status is PlayerFailed) return;
+      if (_isStale(generation) || state.status is PlayerFailed) return;
       _emit(state.copyWith(status: const PlayerReady()));
       await _engine.play();
     } on PlayerFailure catch (failure) {
+      if (_isStale(generation)) return;
       _emit(state.copyWith(status: PlayerFailed(failure)));
     } on Object catch (error, stackTrace) {
       log(
@@ -68,7 +93,25 @@ class PlayerCubit extends Cubit<PlayerState> {
         error: error,
         stackTrace: stackTrace,
       );
+      if (_isStale(generation)) return;
       _emit(state.copyWith(status: const PlayerFailed(PlayerUnknownFailure())));
+    }
+  }
+
+  bool _isStale(int generation) => isClosed || generation != _loadGeneration;
+
+  Future<void> _loadNavigation(int episodeId, int generation) async {
+    try {
+      final navigation = await _getEpisodeNavigation(episodeId);
+      if (_isStale(generation)) return;
+      _emit(state.copyWith(navigation: navigation));
+    } on Object catch (error, stackTrace) {
+      log(
+        'episode navigation failed',
+        name: 'player',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
   }
 

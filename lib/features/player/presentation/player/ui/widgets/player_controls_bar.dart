@@ -1,9 +1,12 @@
 import 'package:cinema_app/core/l10n/player_strings.dart';
 import 'package:cinema_app/core/ui/theme/app_colors.dart';
 import 'package:cinema_app/core/ui/theme/app_spacing.dart';
+import 'package:cinema_app/features/player/domain/entities/episode_navigation.dart';
 import 'package:cinema_app/features/player/domain/entities/playback_snapshot.dart';
+import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/duration_format.dart';
+import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_episode_button.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_seek_bar.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_volume_control.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -13,6 +16,7 @@ class PlayerControlsBar extends StatelessWidget {
   const PlayerControlsBar({
     required this._playback,
     required this._isFullscreen,
+    required this._navigation,
     super.key,
   });
 
@@ -25,11 +29,13 @@ class PlayerControlsBar extends StatelessWidget {
 
   final PlaybackSnapshot _playback;
   final bool _isFullscreen;
+  final EpisodeNavigation _navigation;
 
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<PlayerCubit>();
     final textTheme = Theme.of(context).textTheme;
+    final isEpisode = cubit.target is EpisodeTarget;
     return IconTheme(
       key: const Key('player_controls'),
       data: const IconThemeData(color: AppColors.onPlayer),
@@ -39,6 +45,15 @@ class PlayerControlsBar extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (isEpisode) ...[
+                DecoratedBox(
+                  decoration: _panelDecoration,
+                  child: PlayerEpisodeButton.previous(
+                    episodeId: _navigation.previousId,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+              ],
               SizedBox(
                 width: _playBlockWidth,
                 child: DecoratedBox(
@@ -56,6 +71,15 @@ class PlayerControlsBar extends StatelessWidget {
                   ),
                 ),
               ),
+              if (isEpisode) ...[
+                const SizedBox(width: AppSpacing.xs),
+                DecoratedBox(
+                  decoration: _panelDecoration,
+                  child: PlayerEpisodeButton.next(
+                    episodeId: _navigation.nextId,
+                  ),
+                ),
+              ],
               const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: DecoratedBox(

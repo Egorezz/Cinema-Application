@@ -1,5 +1,8 @@
 import 'package:cinema_app/core/l10n/player_strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
+import 'package:cinema_app/features/player/domain/entities/player_target.dart';
+import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,11 +12,17 @@ class PlayerBackButton extends StatelessWidget {
   final Color? _color;
 
   void _back(BuildContext context) {
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(AppRoutes.home);
-    }
+    final cubit = context.read<PlayerCubit>();
+    final navigation = cubit.state.navigation;
+    final location = switch ((cubit.target, navigation.titleId)) {
+      (MovieTarget(:final titleId), _) => AppRoutes.titleLocation(titleId),
+      (EpisodeTarget(), final int titleId) => AppRoutes.titleLocation(
+        titleId,
+        season: navigation.seasonNumber,
+      ),
+      (EpisodeTarget(), null) => AppRoutes.home,
+    };
+    context.go(location);
   }
 
   @override
