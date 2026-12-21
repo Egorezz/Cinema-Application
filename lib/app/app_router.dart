@@ -28,6 +28,7 @@ import 'package:cinema_app/features/catalog/presentation/titles/ui/titles_page.d
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/player_page.dart';
+import 'package:cinema_app/features/player/presentation/player/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/episodes_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/ui/title_page.dart';
@@ -232,7 +233,7 @@ class AppRouter {
         unawaited(cubit.load());
         return cubit;
       },
-      child: const PlayerPage(),
+      child: PlayerTargetSync(target: target(id), child: const PlayerPage()),
     );
   }
 }

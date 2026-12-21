@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
+import 'package:cinema_app/features/player/domain/entities/episode_navigation.dart';
 import 'package:cinema_app/features/player/domain/entities/playback_snapshot.dart';
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/domain/entities/video_format.dart';
 import 'package:cinema_app/features/player/domain/entities/video_source.dart';
 import 'package:cinema_app/features/player/domain/failures/player_failure.dart';
+import 'package:cinema_app/features/player/domain/usecases/get_episode_navigation.dart';
 import 'package:cinema_app/features/player/domain/usecases/get_video_sources.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_state.dart';
@@ -25,20 +29,66 @@ void main() {
   const ready = PlayerState(status: PlayerReady());
 
   late FakeVideoSourceRepository repository;
+  late FakeEpisodeNavigationRepository navigation;
   late FakePlaybackEngine engine;
   late FakeFullscreenService fullscreen;
 
   setUp(() {
     repository = FakeVideoSourceRepository(result: [hls, mp4]);
+    navigation = FakeEpisodeNavigationRepository();
     engine = FakePlaybackEngine();
     fullscreen = FakeFullscreenService();
   });
 
-  PlayerCubit build() => PlayerCubit(
-    target: const EpisodeTarget(7),
+  PlayerCubit buildFor(PlayerTarget target) => PlayerCubit(
+    target: target,
     getVideoSources: GetVideoSources(repository: repository),
+    getEpisodeNavigation: GetEpisodeNavigation(repository: navigation),
     engine: engine,
     fullscreen: fullscreen,
+  );
+
+  PlayerCubit build() => buildFor(const EpisodeTarget(7));
+
+  VideoSource sourceOf(int episodeId) => VideoSource(
+    id: 100 + episodeId,
+    url: Uri.parse('https://cdn.example.com/$episodeId.m3u8'),
+    format: VideoFormat.hls,
+  );
+
+  void stubEpisode(int episodeId, EpisodeNavigation episodeNavigation) {
+    repository.resultsByTarget[EpisodeTarget(episodeId)] = [
+      sourceOf(episodeId),
+    ];
+    navigation.resultsById[episodeId] = episodeNavigation;
+  }
+
+  test(
+    'TC170: a stale open that finishes after a newer one is ignored',
+    () async {
+      stubEpisode(5, const EpisodeNavigation(previousId: 4, nextId: 6));
+      stubEpisode(6, const EpisodeNavigation(previousId: 5, nextId: 7));
+      stubEpisode(7, const EpisodeNavigation(previousId: 6, nextId: 8));
+      final cubit = buildFor(const EpisodeTarget(5));
+      addTearDown(cubit.close);
+      await cubit.load();
+      final staleGate = Completer<void>();
+      repository.gates[const EpisodeTarget(6)] = staleGate.future;
+      navigation.gates[6] = staleGate.future;
+
+      final stale = cubit.open(const EpisodeTarget(6));
+      await cubit.open(const EpisodeTarget(7));
+      staleGate.complete();
+      await stale;
+      await Future<void>.delayed(Duration.zero);
+
+      expect(cubit.state.status, const PlayerReady());
+      expect(
+        cubit.state.navigation,
+        const EpisodeNavigation(previousId: 6, nextId: 8),
+      );
+      expect(engine.loaded.last, sourceOf(7));
+    },
   );
 
   blocTest<PlayerCubit, PlayerState>(
@@ -329,5 +379,125 @@ void main() {
 
     expect(fullscreen.exitCalls, 1);
     expect(fullscreen.disposeCalls, 1);
+  });
+
+  test('TC166: load on an episode ends ready with its neighbours', () async {
+    stubEpisode(5, const EpisodeNavigation(previousId: 4, nextId: 6));
+    final cubit = buildFor(const EpisodeTarget(5));
+    addTearDown(cubit.close);
+
+    await cubit.load();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(
+      cubit.state,
+      const PlayerState(
+        status: PlayerReady(),
+        navigation: EpisodeNavigation(previousId: 4, nextId: 6),
+      ),
+    );
+    expect(navigation.requests, [5]);
+  });
+
+  test('TC167: load on a movie never asks for neighbours', () async {
+    final cubit = buildFor(const MovieTarget(1));
+    addTearDown(cubit.close);
+
+    await cubit.load();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(cubit.state, ready);
+    expect(navigation.requests, isEmpty);
+  });
+
+  test('TC168: a neighbours failure keeps playback ready without '
+      'neighbours', () async {
+    navigation.failure = const PlayerNetworkFailure();
+    final cubit = buildFor(const EpisodeTarget(5));
+    addTearDown(cubit.close);
+
+    await cubit.load();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(cubit.state, ready);
+    expect(engine.playCalls, 1);
+  });
+
+  test('TC169: open switches the episode in place keeping fullscreen and '
+      'the engine, the same target does nothing', () async {
+    stubEpisode(5, const EpisodeNavigation(previousId: 4, nextId: 6));
+    stubEpisode(6, const EpisodeNavigation(previousId: 5, nextId: 7));
+    final cubit = buildFor(const EpisodeTarget(5));
+    addTearDown(cubit.close);
+    await cubit.load();
+    await Future<void>.delayed(Duration.zero);
+    final states = <PlayerState>[];
+    final subscription = cubit.stream.listen(states.add);
+    addTearDown(subscription.cancel);
+
+    await cubit.open(const EpisodeTarget(6));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(states.first, const PlayerState(status: PlayerReady()));
+    expect(
+      states.last,
+      const PlayerState(
+        status: PlayerReady(),
+        navigation: EpisodeNavigation(previousId: 5, nextId: 7),
+      ),
+    );
+    expect(cubit.target, const EpisodeTarget(6));
+    expect(repository.requests.last, const EpisodeTarget(6));
+    expect(engine.loaded.last, sourceOf(6));
+    expect(fullscreen.exitCalls, 0);
+    expect(engine.disposeCalls, 0);
+
+    states.clear();
+    await cubit.open(const EpisodeTarget(6));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(states, isEmpty);
+  });
+
+  test('TC177: switching from a ready episode never emits PlayerLoading, '
+      'so the video element stays in the document for play()', () async {
+    stubEpisode(5, const EpisodeNavigation(previousId: 4, nextId: 6));
+    stubEpisode(6, const EpisodeNavigation(previousId: 5, nextId: 7));
+    final cubit = buildFor(const EpisodeTarget(5));
+    addTearDown(cubit.close);
+    await cubit.load();
+    await Future<void>.delayed(Duration.zero);
+    final states = <PlayerState>[];
+    final subscription = cubit.stream.listen(states.add);
+    addTearDown(subscription.cancel);
+
+    await cubit.open(const EpisodeTarget(6));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(states, isNotEmpty);
+    expect(states.where((state) => state.status is PlayerLoading), isEmpty);
+  });
+
+  test('TC183: after open the navigation carries the new episode title and '
+      'season', () async {
+    stubEpisode(
+      5,
+      const EpisodeNavigation(titleId: 5, seasonNumber: 1, nextId: 6),
+    );
+    stubEpisode(
+      6,
+      const EpisodeNavigation(titleId: 5, seasonNumber: 2, previousId: 5),
+    );
+    final cubit = buildFor(const EpisodeTarget(5));
+    addTearDown(cubit.close);
+    await cubit.load();
+    await Future<void>.delayed(Duration.zero);
+    expect(cubit.state.navigation.seasonNumber, 1);
+
+    await cubit.open(const EpisodeTarget(6));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(cubit.state.navigation.titleId, 5);
+    expect(cubit.state.navigation.seasonNumber, 2);
   });
 }

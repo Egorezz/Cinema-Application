@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cinema_app/core/l10n/player_strings.dart';
 import 'package:cinema_app/core/l10n/strings.dart';
+import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/ui/theme/app_spacing.dart';
 import 'package:cinema_app/core/ui/theme/app_theme.dart';
+import 'package:cinema_app/features/player/domain/entities/episode_navigation.dart';
 import 'package:cinema_app/features/player/domain/entities/playback_snapshot.dart';
+import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/domain/failures/player_failure.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_state.dart';
@@ -14,6 +17,7 @@ import 'package:cinema_app/features/player/presentation/player/ui/widgets/player
 import 'package:flutter/gestures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -43,7 +47,84 @@ void main() {
     when(() => cubit.load()).thenAnswer((_) async {});
     when(() => cubit.seekBackward()).thenAnswer((_) {});
     when(() => cubit.seekForward()).thenAnswer((_) {});
+    when(() => cubit.target).thenReturn(const EpisodeTarget(5));
   });
+
+  Future<GoRouter> pumpRouterPage(
+    WidgetTester tester,
+    PlayerState state,
+  ) async {
+    whenListen(cubit, const Stream<PlayerState>.empty(), initialState: state);
+    final router = GoRouter(
+      initialLocation: '/watch/5',
+      routes: [
+        GoRoute(
+          path: AppRoutes.watchEpisode,
+          builder: (context, routeState) => BlocProvider<PlayerCubit>.value(
+            value: cubit,
+            child: const PlayerPage(),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    );
+    await tester.pump();
+    return router;
+  }
+
+  Future<GoRouter> pumpBackRouter(
+    WidgetTester tester,
+    PlayerState state, {
+    required String playerLocation,
+  }) async {
+    whenListen(cubit, const Stream<PlayerState>.empty(), initialState: state);
+    Widget player(BuildContext context, GoRouterState routeState) =>
+        BlocProvider<PlayerCubit>.value(
+          value: cubit,
+          child: const PlayerPage(),
+        );
+    final router = GoRouter(
+      initialLocation: '/title/5',
+      routes: [
+        GoRoute(
+          path: AppRoutes.home,
+          builder: (context, routeState) => const Text('home'),
+        ),
+        GoRoute(
+          path: AppRoutes.title,
+          builder: (context, routeState) => TextButton(
+            key: const Key('open_player'),
+            onPressed: () => context.push(playerLocation),
+            child: const Text('title'),
+          ),
+        ),
+        GoRoute(path: AppRoutes.watchEpisode, builder: player),
+        GoRoute(path: AppRoutes.watchMovie, builder: player),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    );
+    await tester.tap(find.byKey(const Key('open_player')));
+    await tester.pump();
+    await tester.pump();
+    return router;
+  }
+
+  IconButton episodeButton(WidgetTester tester, String key) =>
+      tester.widget<IconButton>(
+        find.descendant(
+          of: find.byKey(Key(key)),
+          matching: find.byType(IconButton),
+        ),
+      );
+
+  final prevEpisode = find.byKey(const Key('player_prev_episode_button'));
+  final nextEpisode = find.byKey(const Key('player_next_episode_button'));
 
   Future<void> pumpPage(
     WidgetTester tester,
@@ -686,6 +767,120 @@ void main() {
       await pumpPage(tester, state);
 
       expect(backButton, findsOneWidget);
+    }
+  });
+
+  testWidgets('TC171: on an episode the bar enables only the existing '
+      'neighbour and prev goes to its watch URL', (tester) async {
+    final router = await pumpRouterPage(
+      tester,
+      readyState.copyWith(navigation: const EpisodeNavigation(previousId: 4)),
+    );
+
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('player_controls')),
+        matching: prevEpisode,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      episodeButton(tester, 'player_prev_episode_button').onPressed,
+      isNotNull,
+    );
+    expect(
+      episodeButton(tester, 'player_next_episode_button').onPressed,
+      isNull,
+    );
+
+    await tester.tap(prevEpisode);
+    await tester.pumpAndSettle();
+
+    expect(router.state.uri.path, '/watch/4');
+  });
+
+  testWidgets('TC172: a movie shows no episode buttons', (tester) async {
+    when(() => cubit.target).thenReturn(const MovieTarget(1));
+    await pumpPage(
+      tester,
+      readyState.copyWith(
+        navigation: const EpisodeNavigation(previousId: 4, nextId: 6),
+      ),
+    );
+
+    expect(prevEpisode, findsNothing);
+    expect(nextEpisode, findsNothing);
+  });
+
+  testWidgets('TC173: an episode without sources shows back and both '
+      'enabled episode buttons', (tester) async {
+    await pumpPage(
+      tester,
+      const PlayerState(
+        status: PlayerNoSources(),
+        navigation: EpisodeNavigation(previousId: 4, nextId: 6),
+      ),
+    );
+
+    expect(find.byKey(const Key('player_back_button')), findsOneWidget);
+    for (final key in [
+      'player_prev_episode_button',
+      'player_next_episode_button',
+    ]) {
+      expect(episodeButton(tester, key).onPressed, isNotNull);
+    }
+  });
+
+  testWidgets('TC179: on an episode back opens the title page at the current '
+      'season instead of popping', (tester) async {
+    final router = await pumpBackRouter(
+      tester,
+      readyState.copyWith(
+        navigation: const EpisodeNavigation(titleId: 5, seasonNumber: 0),
+      ),
+      playerLocation: '/watch/5',
+    );
+    expect(router.canPop(), isTrue);
+
+    await tester.tap(find.byKey(const Key('player_back_button')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(router.state.uri.toString(), '/title/5?season=0');
+  });
+
+  testWidgets('TC180: on a movie back opens its title page', (tester) async {
+    when(() => cubit.target).thenReturn(const MovieTarget(1));
+    final router = await pumpBackRouter(
+      tester,
+      readyState,
+      playerLocation: '/watch/movie/1',
+    );
+
+    await tester.tap(find.byKey(const Key('player_back_button')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(router.state.uri.toString(), '/title/1');
+  });
+
+  testWidgets('TC181: an episode with unknown title goes back home while '
+      'loading and after a failure', (tester) async {
+    for (final state in const [
+      PlayerState(),
+      PlayerState(status: PlayerFailed(PlayerUnknownFailure())),
+    ]) {
+      final router = await pumpBackRouter(
+        tester,
+        state,
+        playerLocation: '/watch/5',
+      );
+
+      await tester.tap(find.byKey(const Key('player_back_button')));
+      await tester.pump();
+      await tester.pump();
+
+      expect(router.state.uri.toString(), AppRoutes.home);
     }
   });
 }

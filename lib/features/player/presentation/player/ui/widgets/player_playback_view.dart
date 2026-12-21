@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cinema_app/core/ui/theme/app_colors.dart';
+import 'package:cinema_app/features/player/domain/entities/episode_navigation.dart';
 import 'package:cinema_app/features/player/domain/entities/playback_snapshot.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_state.dart';
@@ -166,11 +167,12 @@ class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
                 BlocSelector<
                   PlayerCubit,
                   PlayerState,
-                  (PlaybackSnapshot, bool)
+                  (PlaybackSnapshot, bool, EpisodeNavigation)
                 >(
-                  selector: (state) => (state.playback, state.isFullscreen),
+                  selector: (state) =>
+                      (state.playback, state.isFullscreen, state.navigation),
                   builder: (context, selected) {
-                    final (playback, isFullscreen) = selected;
+                    final (playback, isFullscreen, navigation) = selected;
                     final shown = _controlsVisible || !playback.isPlaying;
                     return Stack(
                       fit: StackFit.expand,
@@ -198,6 +200,7 @@ class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
                               child: PlayerControlsBar(
                                 playback: playback,
                                 isFullscreen: isFullscreen,
+                                navigation: navigation,
                               ),
                             ),
                           ),

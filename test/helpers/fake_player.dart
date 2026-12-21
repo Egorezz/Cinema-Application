@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:cinema_app/features/player/domain/entities/episode_navigation.dart';
 import 'package:cinema_app/features/player/domain/entities/playback_snapshot.dart';
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/domain/entities/video_source.dart';
 import 'package:cinema_app/features/player/domain/failures/player_failure.dart';
+import 'package:cinema_app/features/player/domain/repositories/episode_navigation_repository.dart';
 import 'package:cinema_app/features/player/domain/repositories/video_source_repository.dart';
 import 'package:cinema_app/features/player/domain/services/fullscreen_service.dart';
 import 'package:cinema_app/features/player/domain/services/playback_engine.dart';
@@ -14,13 +16,37 @@ class FakeVideoSourceRepository implements VideoSourceRepository {
   List<VideoSource> result;
   PlayerFailure? failure;
   final List<PlayerTarget> requests = [];
+  final Map<PlayerTarget, List<VideoSource>> resultsByTarget = {};
+  final Map<PlayerTarget, Future<void>> gates = {};
 
   @override
   Future<List<VideoSource>> sources(PlayerTarget target) async {
     requests.add(target);
+    final gate = gates[target];
+    if (gate != null) await gate;
     final error = failure;
     if (error != null) throw error;
-    return result;
+    return resultsByTarget[target] ?? result;
+  }
+}
+
+class FakeEpisodeNavigationRepository implements EpisodeNavigationRepository {
+  FakeEpisodeNavigationRepository({this.result = EpisodeNavigation.none});
+
+  EpisodeNavigation result;
+  PlayerFailure? failure;
+  final List<int> requests = [];
+  final Map<int, EpisodeNavigation> resultsById = {};
+  final Map<int, Future<void>> gates = {};
+
+  @override
+  Future<EpisodeNavigation> navigation(int episodeId) async {
+    requests.add(episodeId);
+    final gate = gates[episodeId];
+    if (gate != null) await gate;
+    final error = failure;
+    if (error != null) throw error;
+    return resultsById[episodeId] ?? result;
   }
 }
 

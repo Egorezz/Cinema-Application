@@ -1,3 +1,4 @@
+import 'package:cinema_app/features/player/domain/entities/episode_navigation.dart';
 import 'package:cinema_app/features/player/domain/entities/playback_snapshot.dart';
 import 'package:cinema_app/features/player/domain/failures/player_failure.dart';
 import 'package:equatable/equatable.dart';
@@ -35,22 +36,26 @@ class PlayerState extends Equatable {
     this.status = const PlayerLoading(),
     this.playback = const PlaybackSnapshot(),
     this.isFullscreen = false,
+    this.navigation = EpisodeNavigation.none,
   });
 
   final PlayerViewStatus status;
   final PlaybackSnapshot playback;
   final bool isFullscreen;
+  final EpisodeNavigation navigation;
 
   PlayerState copyWith({
     PlayerViewStatus? status,
     PlaybackSnapshot? playback,
     bool? isFullscreen,
+    EpisodeNavigation? navigation,
   }) => PlayerState(
     status: status ?? this.status,
     playback: playback ?? this.playback,
     isFullscreen: isFullscreen ?? this.isFullscreen,
+    navigation: navigation ?? this.navigation,
   );
 
   @override
-  List<Object?> get props => [status, playback, isFullscreen];
+  List<Object?> get props => [status, playback, isFullscreen, navigation];
 }
