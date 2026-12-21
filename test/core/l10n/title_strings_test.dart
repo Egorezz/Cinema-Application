@@ -7,6 +7,7 @@ void main() {
 
     expect(TitleStrings.airDate(date), '05.01.2026');
     expect(TitleStrings.releasesOn(date), 'Выйдет 05.01');
+    expect(TitleStrings.releasesOn(date, withYear: true), 'Выйдет 05.01.2026');
     expect(TitleStrings.runtime(45), '45 мин');
     expect(TitleStrings.episodeFallbackName(3), 'Серия 3');
   });

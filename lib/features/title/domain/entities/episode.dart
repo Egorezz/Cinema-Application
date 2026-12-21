@@ -12,6 +12,7 @@ class Episode extends Equatable {
     this.runtimeMinutes,
     this.airDate,
     this.progress,
+    this.airsInCurrentYear = true,
   });
 
   final int id;
@@ -23,6 +24,7 @@ class Episode extends Equatable {
   final int? runtimeMinutes;
   final DateTime? airDate;
   final EpisodeProgress? progress;
+  final bool airsInCurrentYear;
 
   @override
   List<Object?> get props => [
@@ -35,5 +37,6 @@ class Episode extends Equatable {
     runtimeMinutes,
     airDate,
     progress,
+    airsInCurrentYear,
   ];
 }

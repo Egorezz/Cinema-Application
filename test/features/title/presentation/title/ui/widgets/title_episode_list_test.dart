@@ -130,8 +130,16 @@ void main() {
           episodeNumber: 1,
           isAired: false,
           airDate: DateTime.utc(2027, 1, 5),
+          airsInCurrentYear: false,
         ),
         const Episode(id: 2, seasonNumber: 1, episodeNumber: 2, isAired: false),
+        Episode(
+          id: 3,
+          seasonNumber: 1,
+          episodeNumber: 3,
+          isAired: false,
+          airDate: DateTime.utc(2026, 12, 25),
+        ),
       ]),
       size: const Size(800, 1200),
     );
@@ -139,7 +147,14 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const Key('episode_unaired_1')),
-        matching: find.text('Выйдет 05.01'),
+        matching: find.text('Выйдет 05.01.2027'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('episode_unaired_3')),
+        matching: find.text('Выйдет 25.12'),
       ),
       findsOneWidget,
     );
@@ -186,6 +201,17 @@ void main() {
           ),
         ),
         Episode(id: 3, seasonNumber: 1, episodeNumber: 3, isAired: true),
+        Episode(
+          id: 4,
+          seasonNumber: 1,
+          episodeNumber: 4,
+          isAired: true,
+          progress: EpisodeProgress(
+            positionSec: 0,
+            durationSec: 1200,
+            isFinished: false,
+          ),
+        ),
       ]),
       size: const Size(1280, 1200),
     );

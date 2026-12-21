@@ -87,7 +87,7 @@ class AppDependencies {
       ..registerSingleton<EpisodesRepository>(
         SupabaseEpisodesRepositoryImpl(
           client,
-          mapper: EpisodeMapper(clock: _locator<Clock>()),
+          mapper: const EpisodeMapper(clock: Clock()),
         ),
       )
       ..registerSingleton<VideoSourceRepository>(

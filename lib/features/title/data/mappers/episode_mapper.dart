@@ -11,11 +11,12 @@ class EpisodeMapper {
     final season = _map(row['seasons'], 'seasons');
     final title = _mapOrNull(season['titles'], 'titles');
     final airDate = _dateOrNull(row['air_date']);
+    final today = _todayUtc();
     return Episode(
       id: _int(row['id']),
       seasonNumber: _int(season['season_number']),
       episodeNumber: _int(row['episode_number']),
-      isAired: airDate != null && !airDate.isAfter(_todayUtc()),
+      isAired: airDate != null && !airDate.isAfter(today),
       name: _trimmedOrNull(row['name']),
       imagePath:
           _stringOrNull(row['still_path']) ??
@@ -23,6 +24,7 @@ class EpisodeMapper {
       runtimeMinutes: _intOrNull(row['runtime']),
       airDate: airDate,
       progress: _progress(row['watch_progress']),
+      airsInCurrentYear: airDate == null || airDate.year == today.year,
     );
   }
 

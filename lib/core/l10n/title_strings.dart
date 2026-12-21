@@ -23,8 +23,9 @@ abstract final class TitleStrings {
 
   static String runtime(int minutes) => '$minutes мин';
 
-  static String releasesOn(DateTime date) =>
-      'Выйдет ${_twoDigits(date.day)}.${_twoDigits(date.month)}';
+  static String releasesOn(DateTime date, {bool withYear = false}) => withYear
+      ? 'Выйдет ${airDate(date)}'
+      : 'Выйдет ${_twoDigits(date.day)}.${_twoDigits(date.month)}';
 
   static String airDate(DateTime date) =>
       '${_twoDigits(date.day)}.${_twoDigits(date.month)}.${date.year}';

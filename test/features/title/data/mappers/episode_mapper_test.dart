@@ -74,6 +74,18 @@ void main() {
     expect(mapper.fromRow(row(airDate: null)).isAired, isFalse);
   });
 
+  test('TC2a: only an air date in another UTC year is marked as such', () {
+    expect(
+      mapper.fromRow(row(airDate: '2026-12-31')).airsInCurrentYear,
+      isTrue,
+    );
+    expect(
+      mapper.fromRow(row(airDate: '2027-01-05')).airsInCurrentYear,
+      isFalse,
+    );
+    expect(mapper.fromRow(row(airDate: null)).airsInCurrentYear, isTrue);
+  });
+
   test('TC3: progress is null without a row and maps the own row', () {
     expect(mapper.fromRow(row()).progress, isNull);
     expect(mapper.fromRow(row(watchProgress: <Object>[])).progress, isNull);

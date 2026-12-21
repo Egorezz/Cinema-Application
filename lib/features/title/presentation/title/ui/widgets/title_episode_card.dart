@@ -65,7 +65,9 @@ class TitleEpisodeCard extends StatelessWidget {
                         kind: TmdbImageKind.still,
                       ),
                     ),
-                    if (progress != null && !progress.isFinished)
+                    if (progress != null &&
+                        !progress.isFinished &&
+                        progress.positionSec > 0)
                       Positioned(
                         left: 0,
                         right: 0,
@@ -84,7 +86,10 @@ class TitleEpisodeCard extends StatelessWidget {
                         child: TitleEpisodeBadge.info(
                           key: Key('episode_unaired_$id'),
                           label: switch (_episode.airDate) {
-                            final date? => TitleStrings.releasesOn(date),
+                            final date? => TitleStrings.releasesOn(
+                              date,
+                              withYear: !_episode.airsInCurrentYear,
+                            ),
                             null => TitleStrings.comingSoon,
                           },
                         ),
@@ -133,6 +138,11 @@ class TitleEpisodeCard extends StatelessWidget {
         ),
       ),
     );
-    return Semantics(button: _onTap != null, label: _title, child: card);
+    return Semantics(
+      button: _onTap != null,
+      label: _title,
+      excludeSemantics: true,
+      child: card,
+    );
   }
 }
