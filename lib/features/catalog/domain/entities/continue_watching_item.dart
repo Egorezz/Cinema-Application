@@ -6,7 +6,6 @@ class ContinueWatchingItem extends Equatable {
     required this.titleId,
     required this.type,
     required this.title,
-    required this.positionSec,
     this.posterPath,
     this.episodeId,
     this.seasonNumber,
@@ -20,7 +19,6 @@ class ContinueWatchingItem extends Equatable {
   final int? episodeId;
   final int? seasonNumber;
   final int? episodeNumber;
-  final int positionSec;
 
   @override
   List<Object?> get props => [
@@ -31,6 +29,5 @@ class ContinueWatchingItem extends Equatable {
     episodeId,
     seasonNumber,
     episodeNumber,
-    positionSec,
   ];
 }
