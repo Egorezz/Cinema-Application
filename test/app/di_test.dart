@@ -11,7 +11,9 @@ import 'package:cinema_app/features/auth/presentation/reset_password/bloc/reset_
 import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubit.dart';
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
+import 'package:cinema_app/features/title/domain/usecases/get_season_episodes.dart';
 import 'package:cinema_app/features/title/domain/usecases/get_title_details.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/episodes_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -63,6 +65,21 @@ void main() {
 
     expect(identical(first, second), isFalse);
     expect(locator<GetTitleDetails>(), isA<GetTitleDetails>());
+
+    await first.close();
+    await second.close();
+  });
+
+  test('5.4: registerFeatures builds a new EpisodesCubit per (title, season) '
+      'and resolves GetSeasonEpisodes', () async {
+    final locator = await const FakeAppLocator().create();
+    addTearDown(locator.reset);
+
+    final first = locator<EpisodesCubit>(param1: 1, param2: 2);
+    final second = locator<EpisodesCubit>(param1: 1, param2: 2);
+
+    expect(identical(first, second), isFalse);
+    expect(locator<GetSeasonEpisodes>(), isA<GetSeasonEpisodes>());
 
     await first.close();
     await second.close();

@@ -4,12 +4,16 @@ import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/ui/breakpoints.dart';
 import 'package:cinema_app/core/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/catalog/domain/entities/title_type.dart';
+import 'package:cinema_app/features/title/domain/entities/episode.dart';
 import 'package:cinema_app/features/title/domain/entities/title_details.dart';
 import 'package:cinema_app/features/title/domain/failures/title_failure.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/episodes_cubit.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/episodes_state.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_state.dart';
 import 'package:cinema_app/features/title/presentation/title/ui/title_page.dart';
 import 'package:cinema_app/features/title/presentation/title/ui/widgets/title_poster.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +21,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockTitleCubit extends MockCubit<TitleState> implements TitleCubit;
+
+class _MockEpisodesCubit extends MockCubit<EpisodesState>
+    implements EpisodesCubit;
 
 void main() {
   const full = TitleDetails(
@@ -33,10 +40,23 @@ void main() {
   );
 
   late _MockTitleCubit cubit;
+  late _MockEpisodesCubit episodesCubit;
+  late List<(int, int)> episodeRequests;
 
   setUp(() {
     cubit = _MockTitleCubit();
     when(() => cubit.retry()).thenAnswer((_) async {});
+    episodesCubit = _MockEpisodesCubit();
+    when(() => episodesCubit.state).thenReturn(
+      const EpisodesState(
+        status: EpisodesStatus.success,
+        episodes: [
+          Episode(id: 21, seasonNumber: 2, episodeNumber: 1, isAired: true),
+        ],
+      ),
+    );
+    when(() => episodesCubit.load()).thenAnswer((_) async {});
+    episodeRequests = [];
   });
 
   Future<GoRouter> pumpPage(
@@ -44,7 +64,9 @@ void main() {
     TitleState state, {
     Size size = const Size(800, 1200),
     String location = '/title/7',
+    ValueListenable<String?>? viewer,
   }) async {
+    final viewerId = viewer ?? ValueNotifier<String?>(null);
     tester.view
       ..physicalSize = size
       ..devicePixelRatio = 1;
@@ -61,9 +83,17 @@ void main() {
           path: AppRoutes.title,
           builder: (context, state) => BlocProvider<TitleCubit>.value(
             value: cubit,
-            child: TitlePage(
-              selectedSeason: int.tryParse(
-                state.uri.queryParameters[AppRoutes.seasonParam] ?? '',
+            child: ValueListenableBuilder<String?>(
+              valueListenable: viewerId,
+              builder: (context, id, _) => TitlePage(
+                episodesCubitFactory: (titleId, seasonNumber) {
+                  episodeRequests.add((titleId, seasonNumber));
+                  return episodesCubit;
+                },
+                viewerId: id,
+                selectedSeason: int.tryParse(
+                  state.uri.queryParameters[AppRoutes.seasonParam] ?? '',
+                ),
               ),
             ),
           ),
@@ -390,5 +420,34 @@ void main() {
     await pumpPage(tester, series(const []));
 
     expect(find.byKey(const Key('title_season_picker')), findsNothing);
+  });
+
+  testWidgets('TC12: a series loads the episodes of the effective season; a '
+      'movie has no episode list', (tester) async {
+    await pumpPage(tester, series(const [1, 2]), location: '/title/7?season=2');
+
+    expect(episodeRequests, [(7, 2)]);
+    verify(() => episodesCubit.load()).called(1);
+    expect(find.byKey(const Key('title_episode_list')), findsOneWidget);
+    expect(find.byKey(const Key('episode_card_21')), findsOneWidget);
+
+    await pumpPage(tester, series(const [1], type: TitleType.movie));
+
+    expect(find.byKey(const Key('title_episode_list')), findsNothing);
+    expect(episodeRequests, [(7, 2)]);
+  });
+
+  testWidgets('TC12a: signing out on the open title page reloads the episodes '
+      'so the previous viewer progress is not shown', (tester) async {
+    final viewer = ValueNotifier<String?>('user-a');
+    addTearDown(viewer.dispose);
+    await pumpPage(tester, series(const [1]), viewer: viewer);
+    expect(episodeRequests, [(7, 1)]);
+
+    viewer.value = null;
+    await tester.pump();
+
+    expect(episodeRequests, [(7, 1), (7, 1)]);
+    verify(() => episodesCubit.load()).called(2);
   });
 }

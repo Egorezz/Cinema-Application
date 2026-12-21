@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cinema_app/core/l10n/strings.dart';
 import 'package:cinema_app/core/l10n/title_strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
@@ -6,6 +8,7 @@ import 'package:cinema_app/core/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/catalog/domain/entities/title_type.dart';
 import 'package:cinema_app/features/title/domain/entities/title_details.dart';
 import 'package:cinema_app/features/title/domain/failures/title_failure.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/episodes_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_state.dart';
 import 'package:cinema_app/features/title/presentation/title/ui/widgets/widgets.dart';
@@ -15,11 +18,15 @@ import 'package:material_ui/material_ui.dart';
 
 class TitlePage extends StatelessWidget {
   const TitlePage({
+    required this._episodesCubitFactory,
     super.key,
+    this._viewerId,
     this._selectedSeason,
     this._headerActions = const [],
   });
 
+  final EpisodesCubitFactory _episodesCubitFactory;
+  final String? _viewerId;
   final int? _selectedSeason;
   final List<Widget> _headerActions;
 
@@ -70,7 +77,7 @@ class TitlePage extends StatelessWidget {
             if (state.details case final details?
                 when state.status == TitleStatus.success &&
                     details.type == TitleType.series &&
-                    details.seasonNumbers.isNotEmpty)
+                    details.seasonNumbers.isNotEmpty) ...[
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.l),
@@ -89,6 +96,25 @@ class TitlePage extends StatelessWidget {
                   ),
                 ),
               ),
+              SliverPadding(
+                padding: const EdgeInsets.only(top: AppSpacing.l),
+                sliver: BlocProvider<EpisodesCubit>(
+                  key: ValueKey(
+                    'episodes_${details.id}_${_effectiveSeason(details)}_'
+                    '${_viewerId ?? 'guest'}',
+                  ),
+                  create: (_) {
+                    final cubit = _episodesCubitFactory(
+                      details.id,
+                      _effectiveSeason(details),
+                    );
+                    unawaited(cubit.load());
+                    return cubit;
+                  },
+                  child: const TitleEpisodeList(key: Key('title_episode_list')),
+                ),
+              ),
+            ],
             const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl)),
           ],
         ),
