@@ -44,8 +44,11 @@ class _CinemaAppState extends State<CinemaApp> {
 
   void _refreshRouterReplacingEntry() {
     final context = _router.routerDelegate.navigatorKey.currentContext;
-    if (context == null) return _router.refresh();
-    Router.neglect(context, _router.refresh);
+    if (context == null) {
+      _router.refresh();
+    } else {
+      Router.neglect(context, _router.refresh);
+    }
   }
 
   @override

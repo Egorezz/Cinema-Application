@@ -45,14 +45,10 @@ class AppRouter {
 
   final GetIt _locator;
 
-  GoRouter build({
-    Listenable? refreshListenable,
-    String initialLocation = AppRoutes.home,
-  }) {
+  GoRouter build({String initialLocation = AppRoutes.home}) {
     final guard = RouteGuard(_locator<GetCurrentSession>());
     return GoRouter(
       initialLocation: initialLocation,
-      refreshListenable: refreshListenable,
       redirect: (context, state) => guard.holdRecovery(state.uri),
       routes: [
         GoRoute(

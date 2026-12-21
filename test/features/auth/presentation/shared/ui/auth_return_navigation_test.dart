@@ -1,10 +1,10 @@
 import 'package:cinema_app/app/app.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../helpers/fake_app_locator.dart';
+import '../../../../../helpers/route_reports.dart';
 
 void main() {
   Future<List<Map<Object?, Object?>>> pumpLogin(WidgetTester tester) async {
@@ -12,22 +12,7 @@ void main() {
       ..physicalSize = const Size(800, 1000)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final reports = <Map<Object?, Object?>>[];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.navigation,
-      (call) async {
-        if (call.method == 'routeInformationUpdated') {
-          reports.add(call.arguments as Map<Object?, Object?>);
-        }
-        return null;
-      },
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.navigation,
-        null,
-      ),
-    );
+    final reports = tester.recordRouteReports();
     await tester.pumpWidget(
       CinemaApp(
         locator: await const FakeAppLocator().create(),

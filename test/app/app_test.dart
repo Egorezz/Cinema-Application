@@ -1,11 +1,11 @@
 import 'package:cinema_app/app/app.dart';
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_app_locator.dart';
 import '../helpers/fake_auth_repository.dart';
+import '../helpers/route_reports.dart';
 
 void main() {
   testWidgets('TC1: CinemaApp shows the home page on start', (tester) async {
@@ -36,22 +36,7 @@ void main() {
       ..physicalSize = const Size(800, 1000)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final reports = <Map<Object?, Object?>>[];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.navigation,
-      (call) async {
-        if (call.method == 'routeInformationUpdated') {
-          reports.add(call.arguments as Map<Object?, Object?>);
-        }
-        return null;
-      },
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.navigation,
-        null,
-      ),
-    );
+    final reports = tester.recordRouteReports();
     final repository = FakeAuthRepository();
     await tester.pumpWidget(
       CinemaApp(
