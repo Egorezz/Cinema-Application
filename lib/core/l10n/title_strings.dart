@@ -15,6 +15,10 @@ abstract final class TitleStrings {
   static const watch = 'Смотреть';
   static const continueWatching = 'Продолжить';
 
+  static const share = 'Поделиться';
+  static const linkCopied = 'Ссылка скопирована';
+  static const shareFailed = 'Не удалось поделиться ссылкой';
+
   static String season(int number) => number == 0 ? specials : 'Сезон $number';
 
   static String rating(double value) =>

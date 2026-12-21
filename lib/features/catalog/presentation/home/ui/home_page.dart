@@ -31,8 +31,8 @@ class HomePage extends StatelessWidget {
     final episodeId = item.episodeId;
     final isEpisode = item.type == TitleType.series && episodeId != null;
     final location = isEpisode
-        ? AppRoutes.watchEpisodeLocation(episodeId, t: item.positionSec)
-        : AppRoutes.watchMovieLocation(item.titleId, t: item.positionSec);
+        ? AppRoutes.watchEpisodeLocation(episodeId)
+        : AppRoutes.watchMovieLocation(item.titleId);
     final (season, episode) = (item.seasonNumber, item.episodeNumber);
     return HomeCarouselItem(
       key: Key('home_item_continue_${item.titleId}'),

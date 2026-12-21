@@ -12,6 +12,9 @@ import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubi
 import 'package:cinema_app/features/catalog/domain/entities/continue_watching_item.dart';
 import 'package:cinema_app/features/catalog/domain/entities/home_title.dart';
 import 'package:cinema_app/features/catalog/domain/entities/title_type.dart';
+import 'package:cinema_app/features/player/domain/entities/playback_snapshot.dart';
+import 'package:cinema_app/features/player/domain/entities/video_format.dart';
+import 'package:cinema_app/features/player/domain/entities/video_source.dart';
 import 'package:cinema_app/features/title/domain/entities/title_details.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +24,7 @@ import 'package:material_ui/material_ui.dart';
 import '../helpers/fake_app_locator.dart';
 import '../helpers/fake_auth_repository.dart';
 import '../helpers/fake_home_repository.dart';
+import '../helpers/fake_player.dart';
 import '../helpers/fake_title_details_repository.dart';
 import '../helpers/fake_titles_repository.dart';
 
@@ -40,6 +44,9 @@ void main() {
     FakeHomeRepository? home,
     FakeTitlesRepository? titles,
     FakeTitleDetailsRepository? titleDetails,
+    FakeVideoSourceRepository? videoSources,
+    FakePlaybackEngine? engine,
+    bool settle = true,
   }) async {
     tester.view
       ..physicalSize = const Size(800, 1000)
@@ -58,11 +65,19 @@ void main() {
           homeRepository: home,
           titlesRepository: titles,
           titleDetailsRepository: titleDetails,
+          videoSourceRepository: videoSources,
+          playbackEngine: engine,
         ).create(),
         initialLocation: location,
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+      return;
+    }
+    for (var frame = 0; frame < 5; frame++) {
+      await tester.pump();
+    }
   }
 
   GoRouter routerOf(WidgetTester tester) =>
@@ -219,6 +234,47 @@ void main() {
       expect(find.byKey(const Key('player_page')), findsOneWidget);
     });
   }
+
+  testWidgets('5.6-TC5: signed-in deep link /watch/7?t=120 seeks to 2:00 once '
+      'the duration is known', (tester) async {
+    final engine = FakePlaybackEngine();
+    await pumpAt(
+      tester,
+      '/watch/7?t=120',
+      repository: FakeAuthRepository(user: user),
+      videoSources: FakeVideoSourceRepository(
+        result: [
+          VideoSource(
+            id: 1,
+            url: Uri.parse('https://cdn.example.com/7.m3u8'),
+            format: VideoFormat.hls,
+          ),
+        ],
+      ),
+      engine: engine,
+      settle: false,
+    );
+    expect(find.byKey(const Key('player_page')), findsOneWidget);
+
+    engine.snapshotController.add(
+      const PlaybackSnapshot(duration: Duration(seconds: 600)),
+    );
+    await tester.pump();
+
+    expect(engine.seeks, [const Duration(seconds: 120)]);
+  });
+
+  testWidgets('5.6-TC6: a guest on /watch/1?t=120 logs in and returns with '
+      'the start kept', (tester) async {
+    await pumpAt(tester, '/watch/1?t=120');
+    expect(find.byKey(const Key('login_page')), findsOneWidget);
+
+    await logIn(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('player_page')), findsOneWidget);
+    expect(currentLocation(tester), '/watch/1?t=120');
+  });
 
   testWidgets('TC22: signed-in /watch/abc shows NotFoundPage', (tester) async {
     await pumpAt(
@@ -443,7 +499,6 @@ void main() {
         titleId: 3,
         type: TitleType.movie,
         title: 'Начатый фильм',
-        positionSec: 40,
       ),
     ];
     repository.emit(user);

@@ -68,12 +68,7 @@ void main() {
     when(() => auth.currentSession).thenReturn(_MockSession());
 
     expect(await repository.continueWatching(), const [
-      ContinueWatchingItem(
-        titleId: 3,
-        type: TitleType.movie,
-        title: 'Фильм',
-        positionSec: 40,
-      ),
+      ContinueWatchingItem(titleId: 3, type: TitleType.movie, title: 'Фильм'),
     ]);
     verify(
       () => client.rpc<List<dynamic>>(

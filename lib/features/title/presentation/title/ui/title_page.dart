@@ -10,6 +10,8 @@ import 'package:cinema_app/features/title/domain/entities/title_details.dart';
 import 'package:cinema_app/features/title/domain/failures/title_failure.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/episodes_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/title_share_cubit.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/title_share_state.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_state.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/watch_button_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/ui/widgets/widgets.dart';
@@ -38,104 +40,133 @@ class TitlePage extends StatelessWidget {
     _ => details.seasonNumbers.first,
   };
 
+  int? _sharedSeason(TitleDetails details) => switch (_selectedSeason) {
+    final season?
+        when details.type == TitleType.series &&
+            details.seasonNumbers.contains(season) =>
+      season,
+    _ => null,
+  };
+
+  void _showShareResult(BuildContext context, TitleShareState state) {
+    final message = switch (state.status) {
+      TitleShareStatus.copied => TitleStrings.linkCopied,
+      TitleShareStatus.failed => TitleStrings.shareFailed,
+      _ => null,
+    };
+    if (message == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      key: const Key('title_page'),
-      body: BlocBuilder<TitleCubit, TitleState>(
-        builder: (context, state) => CustomScrollView(
-          slivers: [
-            AppSliverHeader(actions: _headerActions),
-            switch (state.status) {
-              TitleStatus.loading => const SliverToBoxAdapter(
-                child: TitleHeaderSkeleton(key: Key('title_header_skeleton')),
-              ),
-              TitleStatus.failure => SliverFillRemaining(
-                hasScrollBody: false,
-                child: FailureView(
-                  failure: state.failure ?? const TitleUnknownFailure(),
-                  onRetry: context.read<TitleCubit>().retry,
+    return BlocListener<TitleShareCubit, TitleShareState>(
+      listener: _showShareResult,
+      child: Scaffold(
+        key: const Key('title_page'),
+        body: BlocBuilder<TitleCubit, TitleState>(
+          builder: (context, state) => CustomScrollView(
+            slivers: [
+              AppSliverHeader(actions: _headerActions),
+              switch (state.status) {
+                TitleStatus.loading => const SliverToBoxAdapter(
+                  child: TitleHeaderSkeleton(key: Key('title_header_skeleton')),
                 ),
-              ),
-              TitleStatus.notFound => SliverFillRemaining(
-                hasScrollBody: false,
-                child: EmptyView(
-                  key: const Key('title_not_found'),
-                  title: TitleStrings.notFoundTitle,
-                  message: TitleStrings.notFoundMessage,
-                  actionLabel: AppStrings.toHome,
-                  onAction: () => context.go(AppRoutes.home),
+                TitleStatus.failure => SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: FailureView(
+                    failure: state.failure ?? const TitleUnknownFailure(),
+                    onRetry: context.read<TitleCubit>().retry,
+                  ),
                 ),
-              ),
-              TitleStatus.success => switch (state.details) {
-                final details? => SliverToBoxAdapter(
-                  child: TitleHeader(
-                    key: const Key('title_header'),
-                    details: details,
-                    action: BlocProvider<WatchButtonCubit>(
-                      key: ValueKey(
-                        'watch_${details.id}_${_viewerId ?? 'guest'}',
-                      ),
-                      create: (_) {
-                        final cubit = _watchButtonCubitFactory(
-                          details.id,
-                          details.type,
-                        );
-                        unawaited(cubit.load());
-                        return cubit;
-                      },
-                      child: const TitleWatchButton(
-                        key: Key('title_watch_button_slot'),
+                TitleStatus.notFound => SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: EmptyView(
+                    key: const Key('title_not_found'),
+                    title: TitleStrings.notFoundTitle,
+                    message: TitleStrings.notFoundMessage,
+                    actionLabel: AppStrings.toHome,
+                    onAction: () => context.go(AppRoutes.home),
+                  ),
+                ),
+                TitleStatus.success => switch (state.details) {
+                  final details? => SliverToBoxAdapter(
+                    child: TitleHeader(
+                      key: const Key('title_header'),
+                      details: details,
+                      action: BlocProvider<WatchButtonCubit>(
+                        key: ValueKey(
+                          'watch_${details.id}_${_viewerId ?? 'guest'}',
+                        ),
+                        create: (_) {
+                          final cubit = _watchButtonCubitFactory(
+                            details.id,
+                            details.type,
+                          );
+                          unawaited(cubit.load());
+                          return cubit;
+                        },
+                        child: TitleHeaderActions(
+                          shareTitle: details.title,
+                          sharePath: AppRoutes.titleLocation(
+                            details.id,
+                            season: _sharedSeason(details),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                null => const SliverToBoxAdapter(child: SizedBox.shrink()),
+                  null => const SliverToBoxAdapter(child: SizedBox.shrink()),
+                },
               },
-            },
-            if (state.details case final details?
-                when state.status == TitleStatus.success &&
-                    details.type == TitleType.series &&
-                    details.seasonNumbers.isNotEmpty) ...[
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.l),
-                  child: ContentContainer(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: TitleSeasonPicker(
-                        key: const Key('title_season_picker'),
-                        seasonNumbers: details.seasonNumbers,
-                        selected: _effectiveSeason(details),
-                        onSelected: (season) => context.go(
-                          AppRoutes.titleLocation(details.id, season: season),
+              if (state.details case final details?
+                  when state.status == TitleStatus.success &&
+                      details.type == TitleType.series &&
+                      details.seasonNumbers.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.l),
+                    child: ContentContainer(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: TitleSeasonPicker(
+                          key: const Key('title_season_picker'),
+                          seasonNumbers: details.seasonNumbers,
+                          selected: _effectiveSeason(details),
+                          onSelected: (season) => context.go(
+                            AppRoutes.titleLocation(details.id, season: season),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.only(top: AppSpacing.l),
-                sliver: BlocProvider<EpisodesCubit>(
-                  key: ValueKey(
-                    'episodes_${details.id}_${_effectiveSeason(details)}_'
-                    '${_viewerId ?? 'guest'}',
+                SliverPadding(
+                  padding: const EdgeInsets.only(top: AppSpacing.l),
+                  sliver: BlocProvider<EpisodesCubit>(
+                    key: ValueKey(
+                      'episodes_${details.id}_${_effectiveSeason(details)}_'
+                      '${_viewerId ?? 'guest'}',
+                    ),
+                    create: (_) {
+                      final cubit = _episodesCubitFactory(
+                        details.id,
+                        _effectiveSeason(details),
+                      );
+                      unawaited(cubit.load());
+                      return cubit;
+                    },
+                    child: const TitleEpisodeList(
+                      key: Key('title_episode_list'),
+                    ),
                   ),
-                  create: (_) {
-                    final cubit = _episodesCubitFactory(
-                      details.id,
-                      _effectiveSeason(details),
-                    );
-                    unawaited(cubit.load());
-                    return cubit;
-                  },
-                  child: const TitleEpisodeList(key: Key('title_episode_list')),
                 ),
-              ),
+              ],
+              const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl)),
             ],
-            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl)),
-          ],
+          ),
         ),
       ),
     );

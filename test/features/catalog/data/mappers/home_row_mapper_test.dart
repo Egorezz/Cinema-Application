@@ -55,14 +55,8 @@ void main() {
         episodeId: 12,
         seasonNumber: 1,
         episodeNumber: 3,
-        positionSec: 95,
       ),
-      ContinueWatchingItem(
-        titleId: 3,
-        type: TitleType.movie,
-        title: 'Фильм',
-        positionSec: 40,
-      ),
+      ContinueWatchingItem(titleId: 3, type: TitleType.movie, title: 'Фильм'),
     ]);
 
     expect(

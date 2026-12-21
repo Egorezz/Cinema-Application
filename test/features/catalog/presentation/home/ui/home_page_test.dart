@@ -60,13 +60,11 @@ void main() {
     episodeId: 12,
     seasonNumber: 1,
     episodeNumber: 3,
-    positionSec: 95,
   );
   const continueMovie = ContinueWatchingItem(
     titleId: 3,
     type: TitleType.movie,
     title: 'Начатый фильм',
-    positionSec: 40,
   );
 
   late _MockHomeCubit cubit;
@@ -174,8 +172,8 @@ void main() {
       ('home_item_popular_9', '/title/9'),
       ('home_item_genre18_21', '/title/21'),
       ('home_item_new_70', '/title/2?season=2'),
-      ('home_item_continue_5', '/watch/12?t=95'),
-      ('home_item_continue_3', '/watch/movie/3?t=40'),
+      ('home_item_continue_5', '/watch/12'),
+      ('home_item_continue_3', '/watch/movie/3'),
     ]) {
       router.go(AppRoutes.home);
       await tester.pumpAndSettle();

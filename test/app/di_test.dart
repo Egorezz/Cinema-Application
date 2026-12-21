@@ -12,11 +12,13 @@ import 'package:cinema_app/features/auth/presentation/shared/bloc/auth/auth_cubi
 import 'package:cinema_app/features/catalog/domain/entities/title_type.dart';
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
+import 'package:cinema_app/features/title/domain/services/link_share_service.dart';
 import 'package:cinema_app/features/title/domain/usecases/get_season_episodes.dart';
 import 'package:cinema_app/features/title/domain/usecases/get_title_details.dart';
 import 'package:cinema_app/features/title/domain/usecases/get_watch_target.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/episodes_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/title_share_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/watch_button_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -104,6 +106,21 @@ void main() {
 
     expect(identical(first, second), isFalse);
     expect(locator<GetWatchTarget>(), isA<GetWatchTarget>());
+
+    await first.close();
+    await second.close();
+  });
+
+  test('5.6-TC11: registerFeatures builds a new TitleShareCubit per call and '
+      'resolves LinkShareService', () async {
+    final locator = await const FakeAppLocator().create();
+    addTearDown(locator.reset);
+
+    final first = locator<TitleShareCubit>();
+    final second = locator<TitleShareCubit>();
+
+    expect(identical(first, second), isFalse);
+    expect(locator<LinkShareService>(), isA<LinkShareService>());
 
     await first.close();
     await second.close();

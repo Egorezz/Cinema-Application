@@ -58,14 +58,18 @@ import 'package:cinema_app/features/title/data/mappers/watch_target_mapper.dart'
 import 'package:cinema_app/features/title/data/repositories/supabase_episodes_repository_impl.dart';
 import 'package:cinema_app/features/title/data/repositories/supabase_title_details_repository_impl.dart';
 import 'package:cinema_app/features/title/data/repositories/supabase_watch_target_repository_impl.dart';
+import 'package:cinema_app/features/title/data/share/link_share_service_impl.dart';
 import 'package:cinema_app/features/title/domain/repositories/episodes_repository.dart';
 import 'package:cinema_app/features/title/domain/repositories/title_details_repository.dart';
 import 'package:cinema_app/features/title/domain/repositories/watch_target_repository.dart';
+import 'package:cinema_app/features/title/domain/services/link_share_service.dart';
 import 'package:cinema_app/features/title/domain/usecases/get_season_episodes.dart';
 import 'package:cinema_app/features/title/domain/usecases/get_title_details.dart';
 import 'package:cinema_app/features/title/domain/usecases/get_watch_target.dart';
+import 'package:cinema_app/features/title/domain/usecases/share_link.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/episodes_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
+import 'package:cinema_app/features/title/presentation/title/bloc/title_share_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/watch_button_cubit.dart';
 import 'package:get_it/get_it.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
@@ -122,7 +126,10 @@ class AppDependencies {
       )
       ..registerSingleton<Clock>(const Clock())
       ..registerFactory<PlaybackEngine>(PlatformPlaybackEngineImpl.new)
-      ..registerFactory<FullscreenService>(PlatformFullscreenServiceImpl.new);
+      ..registerFactory<FullscreenService>(PlatformFullscreenServiceImpl.new)
+      ..registerLazySingleton<LinkShareService>(
+        PlatformLinkShareServiceImpl.new,
+      );
   }
 
   Future<void> claimRecoveryLaunch({required Uri launchUri}) =>
@@ -304,6 +311,12 @@ class AppDependencies {
           type: type,
           getWatchTarget: _locator<GetWatchTarget>(),
         ),
+      )
+      ..registerLazySingleton(
+        () => ShareLink(service: _locator<LinkShareService>()),
+      )
+      ..registerFactory(
+        () => TitleShareCubit(shareLink: _locator<ShareLink>()),
       );
   }
 

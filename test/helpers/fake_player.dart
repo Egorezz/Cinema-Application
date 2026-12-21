@@ -59,6 +59,7 @@ class FakePlaybackEngine implements PlaybackEngine {
   final List<double> volumes = [];
   final List<bool> mutes = [];
   Error? loadError;
+  Future<void>? loadGate;
   bool canControlVolumeResult = true;
   bool canEnterNativeFullscreenResult = false;
   int nativeFullscreenCalls = 0;
@@ -87,6 +88,8 @@ class FakePlaybackEngine implements PlaybackEngine {
   @override
   Future<void> load(VideoSource source) async {
     loaded.add(source);
+    final gate = loadGate;
+    if (gate != null) await gate;
     final error = loadError;
     if (error != null) throw error;
   }

@@ -51,7 +51,6 @@ class HomeRowMapper {
       episodeId: episodeId,
       seasonNumber: _intOrNull(row['season_number']),
       episodeNumber: _intOrNull(row['episode_number']),
-      positionSec: _int(row['position_sec']),
     );
   }
 

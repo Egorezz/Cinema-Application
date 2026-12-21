@@ -33,7 +33,6 @@ void main() {
     titleId: 3,
     type: TitleType.movie,
     title: 'Фильм',
-    positionSec: 40,
   );
   const newEpisode = NewEpisode(
     episodeId: 7,
@@ -266,7 +265,6 @@ void main() {
       episodeId: 12,
       seasonNumber: 1,
       episodeNumber: 1,
-      positionSec: 95,
     );
     when(() => getContinueWatching()).thenAnswer((_) async => [resumed]);
     final states = <HomeState>[];
@@ -301,7 +299,6 @@ void main() {
         titleId: 3,
         type: TitleType.movie,
         title: 'Чужой прогресс',
-        positionSec: 40,
       ),
     ]);
     await loading;

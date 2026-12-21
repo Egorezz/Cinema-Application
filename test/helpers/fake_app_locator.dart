@@ -14,11 +14,13 @@ import 'package:cinema_app/features/player/domain/services/playback_engine.dart'
 import 'package:cinema_app/features/title/domain/repositories/episodes_repository.dart';
 import 'package:cinema_app/features/title/domain/repositories/title_details_repository.dart';
 import 'package:cinema_app/features/title/domain/repositories/watch_target_repository.dart';
+import 'package:cinema_app/features/title/domain/services/link_share_service.dart';
 import 'package:get_it/get_it.dart';
 
 import 'fake_auth_repository.dart';
 import 'fake_episodes_repository.dart';
 import 'fake_home_repository.dart';
+import 'fake_link_share_service.dart';
 import 'fake_player.dart';
 import 'fake_recovery_marker_repository.dart';
 import 'fake_title_details_repository.dart';
@@ -38,7 +40,12 @@ class FakeAppLocator {
     this._titleDetailsRepository,
     this._episodesRepository,
     this._watchTargetRepository,
+    this._videoSourceRepository,
+    this._playbackEngine,
   });
+
+  final VideoSourceRepository? _videoSourceRepository;
+  final FakePlaybackEngine? _playbackEngine;
 
   final HomeRepository? _homeRepository;
   final TitlesRepository? _titlesRepository;
@@ -102,12 +109,17 @@ class FakeAppLocator {
       ..registerSingleton<WatchTargetRepository>(
         _watchTargetRepository ?? FakeWatchTargetRepository(),
       )
-      ..registerSingleton<VideoSourceRepository>(FakeVideoSourceRepository())
+      ..registerSingleton<VideoSourceRepository>(
+        _videoSourceRepository ?? FakeVideoSourceRepository(),
+      )
       ..registerSingleton<EpisodeNavigationRepository>(
         FakeEpisodeNavigationRepository(),
       )
-      ..registerFactory<PlaybackEngine>(FakePlaybackEngine.new)
-      ..registerFactory<FullscreenService>(FakeFullscreenService.new);
+      ..registerFactory<PlaybackEngine>(
+        () => _playbackEngine ?? FakePlaybackEngine(),
+      )
+      ..registerFactory<FullscreenService>(FakeFullscreenService.new)
+      ..registerLazySingleton<LinkShareService>(FakeLinkShareService.new);
     final dependencies = AppDependencies(locator)
       ..registerFeatures(
         launchUri: _launchUri ?? Uri.parse('http://localhost:3000/'),
