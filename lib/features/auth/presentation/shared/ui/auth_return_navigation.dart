@@ -10,6 +10,8 @@ extension AuthReturnNavigation on BuildContext {
           .queryParameters[AppRoutes.returnToParam]
           .safeReturnPath;
 
-  void goWithAuthReturnTo(String path) =>
-      GoRouter.of(this).go(path.withReturnTo(authReturnTo));
+  void goWithAuthReturnTo(String path) => Router.neglect(
+    this,
+    () => GoRouter.of(this).go(path.withReturnTo(authReturnTo)),
+  );
 }
