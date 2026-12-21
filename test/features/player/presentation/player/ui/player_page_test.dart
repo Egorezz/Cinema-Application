@@ -14,6 +14,7 @@ import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit
 import 'package:cinema_app/features/player/presentation/player/bloc/player_state.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/player_page.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_controls_fade.dart';
+import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_surface.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -882,5 +883,45 @@ void main() {
 
       expect(router.state.uri.toString(), AppRoutes.home);
     }
+  });
+
+  testWidgets('TC190: the video surface keeps one element through failed, '
+      'loading and ready, so retry never detaches the video', (tester) async {
+    final updates = StreamController<PlayerState>();
+    addTearDown(updates.close);
+    await pumpPage(tester, readyState, updates: updates.stream);
+    final surface = find.byType(PlayerSurface);
+    final element = tester.element(surface);
+
+    for (final state in [
+      const PlayerState(status: PlayerFailed(PlayerPlaybackFailure())),
+      const PlayerState(),
+      readyState,
+    ]) {
+      updates.add(state);
+      await tester.pump();
+
+      expect(surface, findsOneWidget);
+      expect(tester.element(surface), same(element));
+    }
+  });
+
+  testWidgets('TC191: on a phone the resume banner stays clear of the back '
+      'button', (tester) async {
+    tester.view
+      ..physicalSize = const Size(360, 780)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpPage(
+      tester,
+      readyState.copyWith(resumeOffer: const Duration(minutes: 45)),
+    );
+
+    final banner = tester.getRect(
+      find.byKey(const Key('player_resume_banner')),
+    );
+    final back = tester.getRect(find.byKey(const Key('player_back_button')));
+
+    expect(banner.overlaps(back), isFalse);
   });
 }

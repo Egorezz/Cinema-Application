@@ -22,6 +22,25 @@ class PlayerTargetSync extends StatefulWidget {
 }
 
 class _PlayerTargetSyncState extends State<PlayerTargetSync> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onHide: _onHide);
+  }
+
+  void _onHide() {
+    if (!mounted) return;
+    unawaited(context.read<PlayerCubit>().saveProgress());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   @override
   void didUpdateWidget(PlayerTargetSync oldWidget) {
     super.didUpdateWidget(oldWidget);

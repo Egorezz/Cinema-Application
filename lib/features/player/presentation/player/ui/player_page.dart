@@ -19,28 +19,43 @@ class PlayerPage extends StatelessWidget {
           previous.status != current.status ||
           previous.navigation != current.navigation,
       builder: (context, state) {
+        final cubit = context.read<PlayerCubit>();
         final isReady = state.status is PlayerReady;
+        final cover = Theme.of(context).scaffoldBackgroundColor;
         final showsNavigation =
-            context.read<PlayerCubit>().target is EpisodeTarget &&
+            cubit.target is EpisodeTarget &&
             (state.status is PlayerNoSources || state.status is PlayerFailed);
         return Scaffold(
           key: const Key('player_page'),
-          backgroundColor: isReady ? AppColors.playerBackground : null,
+          backgroundColor: AppColors.playerBackground,
           body: Stack(
             fit: StackFit.expand,
             children: [
+              PlayerSurface(
+                viewType: cubit.viewType,
+                viewParams: cubit.viewParams,
+              ),
               switch (state.status) {
-                PlayerLoading() => const Center(
-                  child: CircularProgressIndicator(key: Key('player_loading')),
+                PlayerLoading() => ColoredBox(
+                  color: cover,
+                  child: const Center(
+                    child: CircularProgressIndicator(
+                      key: Key('player_loading'),
+                    ),
+                  ),
                 ),
                 PlayerReady() => const PlayerPlaybackView(),
-                PlayerNoSources() => const EmptyView(
-                  title: PlayerStrings.noSources,
+                PlayerNoSources() => ColoredBox(
+                  color: cover,
+                  child: const EmptyView(title: PlayerStrings.noSources),
                 ),
-                PlayerFailed(:final failure) => FailureView(
-                  failure: failure,
-                  message: failure.message,
-                  onRetry: context.read<PlayerCubit>().load,
+                PlayerFailed(:final failure) => ColoredBox(
+                  color: cover,
+                  child: FailureView(
+                    failure: failure,
+                    message: failure.message,
+                    onRetry: cubit.load,
+                  ),
                 ),
               },
               if (!isReady)

@@ -9,6 +9,7 @@ import 'package:cinema_app/features/catalog/domain/repositories/home_repository.
 import 'package:cinema_app/features/catalog/domain/repositories/titles_repository.dart';
 import 'package:cinema_app/features/player/domain/repositories/episode_navigation_repository.dart';
 import 'package:cinema_app/features/player/domain/repositories/video_source_repository.dart';
+import 'package:cinema_app/features/player/domain/repositories/watch_progress_repository.dart';
 import 'package:cinema_app/features/player/domain/services/fullscreen_service.dart';
 import 'package:cinema_app/features/player/domain/services/playback_engine.dart';
 import 'package:cinema_app/features/title/domain/repositories/episodes_repository.dart';
@@ -114,6 +115,9 @@ class FakeAppLocator {
       )
       ..registerSingleton<EpisodeNavigationRepository>(
         FakeEpisodeNavigationRepository(),
+      )
+      ..registerSingleton<WatchProgressRepository>(
+        FakeWatchProgressRepository(),
       )
       ..registerFactory<PlaybackEngine>(
         () => _playbackEngine ?? FakePlaybackEngine(),
