@@ -500,4 +500,86 @@ void main() {
     expect(cubit.state.navigation.titleId, 5);
     expect(cubit.state.navigation.seasonNumber, 2);
   });
+
+  Future<void> emitDuration(int seconds) async {
+    engine.snapshotController.add(
+      PlaybackSnapshot(duration: Duration(seconds: seconds)),
+    );
+    await Future<void>.delayed(Duration.zero);
+  }
+
+  test('5.6-TC2: load with a start seeks once when the duration is '
+      'known', () async {
+    final cubit = build();
+    addTearDown(cubit.close);
+
+    await cubit.load(startAt: const Duration(seconds: 120));
+    await emitDuration(600);
+    await emitDuration(600);
+
+    expect(engine.seeks, [const Duration(seconds: 120)]);
+  });
+
+  test('5.6-TC3: a start beyond the duration does not seek', () async {
+    final cubit = build();
+    addTearDown(cubit.close);
+
+    await cubit.load(startAt: const Duration(seconds: 700));
+    await emitDuration(600);
+
+    expect(engine.seeks, isEmpty);
+  });
+
+  test('5.6-TC4: opening another target without a start drops the pending '
+      'start', () async {
+    stubEpisode(7, EpisodeNavigation.none);
+    stubEpisode(8, EpisodeNavigation.none);
+    final cubit = build();
+    addTearDown(cubit.close);
+
+    await cubit.load(startAt: const Duration(seconds: 120));
+    await cubit.open(const EpisodeTarget(8));
+    await emitDuration(600);
+
+    expect(engine.seeks, isEmpty);
+  });
+
+  test('5.6-TC4a: a duration that arrives while the engine is still loading '
+      'applies the start', () async {
+    final gate = Completer<void>();
+    engine.loadGate = gate.future;
+    final cubit = build();
+    addTearDown(cubit.close);
+
+    final loading = cubit.load(startAt: const Duration(seconds: 120));
+    await Future<void>.delayed(Duration.zero);
+    await emitDuration(600);
+    gate.complete();
+    await loading;
+
+    expect(engine.seeks, [const Duration(seconds: 120)]);
+  });
+
+  test('5.6-TC4b: a start on open waits for the new source duration, not the '
+      'stale one', () async {
+    stubEpisode(7, EpisodeNavigation.none);
+    stubEpisode(8, EpisodeNavigation.none);
+    final cubit = build();
+    addTearDown(cubit.close);
+    await cubit.load();
+    await emitDuration(600);
+
+    await cubit.open(
+      const EpisodeTarget(8),
+      startAt: const Duration(seconds: 120),
+    );
+    await emitDuration(600);
+
+    expect(engine.seeks, isEmpty);
+
+    await emitDuration(0);
+    await emitDuration(900);
+
+    expect(engine.seeks, [const Duration(seconds: 120)]);
+  });
 }

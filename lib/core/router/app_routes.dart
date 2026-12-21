@@ -22,6 +22,14 @@ abstract final class AppRoutes {
   static const seasonParam = 'season';
   static const timeParam = 't';
 
+  static final _startSeconds = RegExp(r'^[1-9]\d{0,5}$');
+
+  static Duration? startAtOf(Map<String, String> query) {
+    final raw = query[timeParam];
+    if (raw == null || !_startSeconds.hasMatch(raw)) return null;
+    return Duration(seconds: int.parse(raw));
+  }
+
   static String titleLocation(int id, {int? season}) => Uri(
     path: '/title/$id',
     queryParameters: season == null ? null : {seasonParam: '$season'},
