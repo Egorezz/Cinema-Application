@@ -1,3 +1,5 @@
+import 'dart:developer';
+
 import 'package:cinema_app/features/player/presentation/player/bloc/episode_picker_state.dart';
 import 'package:cinema_app/features/title/domain/entities/episode.dart';
 import 'package:cinema_app/features/title/domain/failures/title_failure.dart';
@@ -86,7 +88,15 @@ class EpisodePickerCubit extends Cubit<EpisodePickerState> {
       await Future.wait<Object>([seasonsRequest, episodesRequest]);
       seasonNumbers = await seasonsRequest;
       episodes = await episodesRequest;
-    } on TitleFailure catch (failure) {
+    } on Object catch (error, stackTrace) {
+      if (error is! TitleFailure) {
+        log(
+          'episode picker failed',
+          name: 'player',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
       if (_isStale(generation)) return;
       emit(
         EpisodePickerState(
@@ -94,7 +104,7 @@ class EpisodePickerCubit extends Cubit<EpisodePickerState> {
           status: EpisodePickerStatus.failure,
           seasonNumbers: knownSeasons,
           selectedSeason: seasonNumber,
-          failure: failure,
+          failure: error is TitleFailure ? error : const TitleUnknownFailure(),
         ),
       );
       return;

@@ -166,6 +166,24 @@ void main() {
   );
 
   blocTest<EpisodePickerCubit, EpisodePickerState>(
+    'TC220: an unexpected error is an unknown failure',
+    build: build,
+    act: (cubit) {
+      episodes.gatesBySeason[1] = Future.error(StateError('unexpected'));
+      return cubit.open(titleId: 7, seasonNumber: 1);
+    },
+    expect: () => const [
+      openLoading,
+      EpisodePickerState(
+        isOpen: true,
+        status: EpisodePickerStatus.failure,
+        selectedSeason: 1,
+        failure: TitleUnknownFailure(),
+      ),
+    ],
+  );
+
+  blocTest<EpisodePickerCubit, EpisodePickerState>(
     'TC206: dismiss while loading closes the picker and the late response '
     'changes nothing',
     build: build,
