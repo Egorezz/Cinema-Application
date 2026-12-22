@@ -8,6 +8,9 @@ class FakeEpisodesRepository implements EpisodesRepository {
   List<Episode> result;
   TitleFailure? failure;
   final List<(int, int)> calls = [];
+  final Map<int, List<Episode>> resultsBySeason = {};
+  final Map<int, Future<void>> gatesBySeason = {};
+  final Map<int, ({int titleId, int seasonNumber})> seasonsByEpisode = {};
 
   @override
   Future<List<Episode>> getSeasonEpisodes({
@@ -15,8 +18,15 @@ class FakeEpisodesRepository implements EpisodesRepository {
     required int seasonNumber,
   }) async {
     calls.add((titleId, seasonNumber));
+    final gate = gatesBySeason[seasonNumber];
+    if (gate != null) await gate;
     final error = failure;
     if (error != null) throw error;
-    return result;
+    return resultsBySeason[seasonNumber] ?? result;
   }
+
+  @override
+  Future<({int titleId, int seasonNumber})?> getEpisodeSeason(
+    int episodeId,
+  ) async => seasonsByEpisode[episodeId];
 }
