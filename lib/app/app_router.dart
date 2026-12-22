@@ -6,6 +6,7 @@ import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/ui/coming_soon_page.dart';
 import 'package:cinema_app/core/ui/not_found_page.dart';
 import 'package:cinema_app/core/ui/showcase/ui_kit_page.dart';
+import 'package:cinema_app/core/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/about/presentation/about/ui/about_page.dart';
 import 'package:cinema_app/features/auth/domain/usecases/get_current_session.dart';
 import 'package:cinema_app/features/auth/presentation/forgot_password/bloc/forgot_password_cubit.dart';
@@ -22,10 +23,10 @@ import 'package:cinema_app/features/auth/presentation/shared/ui/widgets/widgets.
 import 'package:cinema_app/features/catalog/domain/entities/title_type.dart';
 import 'package:cinema_app/features/catalog/presentation/home/bloc/home_cubit.dart';
 import 'package:cinema_app/features/catalog/presentation/home/ui/home_page.dart';
-import 'package:cinema_app/features/catalog/presentation/shared/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/catalog/presentation/titles/bloc/titles_cubit.dart';
 import 'package:cinema_app/features/catalog/presentation/titles/ui/titles_page.dart';
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
+import 'package:cinema_app/features/player/presentation/player/bloc/episode_picker_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/player_page.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/widgets.dart';
@@ -68,7 +69,7 @@ class AppRouter {
               listener: (context, _) =>
                   context.read<HomeCubit>().refreshContinueWatching(),
               child: const HomePage(
-                headerActions: [CatalogNavAction(), AuthHeaderAction()],
+                headerActions: [SearchHeaderAction(), AuthHeaderAction()],
               ),
             ),
           ),
@@ -91,7 +92,7 @@ class AppRouter {
               },
               child: TitlesPage(
                 type: type,
-                headerActions: const [CatalogNavAction(), AuthHeaderAction()],
+                headerActions: const [SearchHeaderAction(), AuthHeaderAction()],
               ),
             );
           },
@@ -134,7 +135,7 @@ class AppRouter {
                     viewerId: viewerId,
                     selectedSeason: season,
                     headerActions: const [
-                      CatalogNavAction(),
+                      SearchHeaderAction(),
                       AuthHeaderAction(),
                     ],
                   ),
@@ -212,6 +213,13 @@ class AppRouter {
           ),
         ),
         GoRoute(
+          path: AppRoutes.search,
+          builder: (context, state) => const ComingSoonPage(
+            key: Key('coming_soon_search'),
+            title: AppStrings.searchTitle,
+          ),
+        ),
+        GoRoute(
           path: AppRoutes.admin,
           redirect: (context, state) => guard.requireAdmin(state.uri),
           builder: (context, state) => const ComingSoonPage(
@@ -237,12 +245,17 @@ class AppRouter {
   ) {
     if (id == null) return NotFoundPage(path: state.uri.toString());
     final startAt = AppRoutes.startAtOf(state.uri.queryParameters);
-    return BlocProvider(
-      create: (_) {
-        final cubit = _locator<PlayerCubit>(param1: target(id));
-        unawaited(cubit.load(startAt: startAt));
-        return cubit;
-      },
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) {
+            final cubit = _locator<PlayerCubit>(param1: target(id));
+            unawaited(cubit.load(startAt: startAt));
+            return cubit;
+          },
+        ),
+        BlocProvider(create: (_) => _locator<EpisodePickerCubit>()),
+      ],
       child: PlayerTargetSync(
         target: target(id),
         startAt: startAt,

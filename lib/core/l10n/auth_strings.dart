@@ -17,6 +17,13 @@ abstract final class AuthStrings {
   static const loginButton = 'Войти';
   static const registerButton = 'Зарегистрироваться';
   static const logoutButton = 'Выйти';
+  static const accountMenu = 'Аккаунт';
+  static const signedInAs = 'Вы вошли как';
+  static const notSignedIn = 'Вы не вошли';
+  static const signInHint =
+      'Войдите, чтобы смотреть и продолжать с того же места';
+  static const registerShort = 'Регистрация';
+  static const signedOut = 'Вы вышли из аккаунта';
   static const cancelRecoveryButton = 'Отменить';
   static const recoveryMovedAway =
       'Восстановление пароля продолжено в другой вкладке';

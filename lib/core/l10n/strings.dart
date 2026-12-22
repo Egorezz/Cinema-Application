@@ -19,4 +19,7 @@ abstract final class AppStrings {
   static const subscriptionsTitle = 'Подписки';
   static const profileTitle = 'Профиль';
   static const adminTitle = 'Админка';
+  static const homeSection = 'Главная';
+  static const sectionsLabel = 'Разделы';
+  static const searchTitle = 'Поиск';
 }

@@ -1,12 +1,13 @@
 import 'dart:async';
 
-import 'package:cinema_app/features/player/domain/entities/episode_navigation.dart';
 import 'package:cinema_app/features/player/domain/entities/playback_snapshot.dart';
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/domain/entities/video_source.dart';
+import 'package:cinema_app/features/player/domain/entities/watch_progress.dart';
 import 'package:cinema_app/features/player/domain/failures/player_failure.dart';
 import 'package:cinema_app/features/player/domain/repositories/episode_navigation_repository.dart';
 import 'package:cinema_app/features/player/domain/repositories/video_source_repository.dart';
+import 'package:cinema_app/features/player/domain/repositories/watch_progress_repository.dart';
 import 'package:cinema_app/features/player/domain/services/fullscreen_service.dart';
 import 'package:cinema_app/features/player/domain/services/playback_engine.dart';
 
@@ -31,22 +32,68 @@ class FakeVideoSourceRepository implements VideoSourceRepository {
 }
 
 class FakeEpisodeNavigationRepository implements EpisodeNavigationRepository {
-  FakeEpisodeNavigationRepository({this.result = EpisodeNavigation.none});
-
-  EpisodeNavigation result;
   PlayerFailure? failure;
   final List<int> requests = [];
-  final Map<int, EpisodeNavigation> resultsById = {};
+  final Map<int, ({int? previousId, int? nextId})> resultsById = {};
   final Map<int, Future<void>> gates = {};
 
   @override
-  Future<EpisodeNavigation> navigation(int episodeId) async {
+  Future<({int? previousId, int? nextId})> neighbours(int episodeId) async {
     requests.add(episodeId);
     final gate = gates[episodeId];
     if (gate != null) await gate;
     final error = failure;
     if (error != null) throw error;
-    return resultsById[episodeId] ?? result;
+    return resultsById[episodeId] ?? (previousId: null, nextId: null);
+  }
+}
+
+typedef SavedProgress = ({
+  PlayerTarget target,
+  int positionSec,
+  int durationSec,
+  bool markFinished,
+});
+
+class FakeWatchProgressRepository implements WatchProgressRepository {
+  FakeWatchProgressRepository({this.result, this.failure});
+
+  WatchProgress? result;
+  PlayerFailure? failure;
+  Exception? saveError;
+  Future<void>? saveGate;
+  void Function(SavedProgress saved)? onSave;
+  final List<SavedProgress> saves = [];
+  final List<SavedProgress> completed = [];
+
+  @override
+  Future<WatchProgress?> progress(PlayerTarget target) async {
+    final error = failure;
+    if (error != null) throw error;
+    return result;
+  }
+
+  @override
+  Future<void> save(
+    PlayerTarget target, {
+    required int positionSec,
+    required int durationSec,
+    required bool markFinished,
+  }) async {
+    final saved = (
+      target: target,
+      positionSec: positionSec,
+      durationSec: durationSec,
+      markFinished: markFinished,
+    );
+    saves.add(saved);
+    onSave?.call(saved);
+    final gate = saveGate;
+    saveGate = null;
+    if (gate != null) await gate;
+    final error = saveError;
+    if (error != null) throw error;
+    completed.add(saved);
   }
 }
 

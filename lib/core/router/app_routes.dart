@@ -10,6 +10,7 @@ abstract final class AppRoutes {
   static const watchMovie = '/watch/movie/:titleId';
   static const subscriptions = '/subscriptions';
   static const profile = '/profile';
+  static const search = '/search';
   static const admin = '/admin';
 
   static const title = '/title/:id';

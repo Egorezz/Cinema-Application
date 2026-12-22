@@ -28,6 +28,14 @@ class EpisodeMapper {
     );
   }
 
+  ({int titleId, int seasonNumber}) seasonFromRow(Map<String, dynamic> row) {
+    final season = _map(row['seasons'], 'seasons');
+    return (
+      titleId: _int(season['title_id']),
+      seasonNumber: _int(season['season_number']),
+    );
+  }
+
   DateTime _todayUtc() {
     final now = _clock.now().toUtc();
     return DateTime.utc(now.year, now.month, now.day);

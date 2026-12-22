@@ -15,6 +15,13 @@ abstract final class AppColors {
   static const skeleton = Color(0xFFE3E3E8);
   static const header = Color(0xFF121214);
   static const onHeader = Color(0xFFFFFFFF);
+  static const onHeaderMuted = Color(0xFFB4B3BC);
+  static const onHeaderAccent = Color(0xFFFF6B66);
+  static const onHeaderDanger = Color(0xFFFF8A85);
+  static const headerMenu = Color(0xFF1A1A1E);
+  static const headerMenuRaised = Color(0xFF222227);
+  static const headerMenuBorder = Color(0xFF2E2E34);
+  static const headerMenuHover = Color(0xFF2A2A30);
   static const accent = Color(0xFFE53935);
   static const playerBackground = Color(0xFF000000);
   static const onPlayer = Color(0xFFFFFFFF);

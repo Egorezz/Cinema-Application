@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:cinema_app/core/ui/theme/app_colors.dart';
+import 'package:cinema_app/core/ui/theme/app_spacing.dart';
 import 'package:cinema_app/features/player/domain/entities/episode_navigation.dart';
 import 'package:cinema_app/features/player/domain/entities/playback_snapshot.dart';
+import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_state.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_back_button.dart';
@@ -10,8 +12,9 @@ import 'package:cinema_app/features/player/presentation/player/ui/widgets/player
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_center_controls.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_controls_bar.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_controls_fade.dart';
+import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_episode_picker_button.dart';
+import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_resume_banner.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_seek_hint.dart';
-import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_surface.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_video_gestures.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/seek_direction.dart';
 import 'package:flutter/gestures.dart';
@@ -146,82 +149,98 @@ class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
           onPointerDown: _onPointerActivity,
           onPointerMove: _onPointerActivity,
           onPointerHover: _onPointerActivity,
-          child: ColoredBox(
-            color: AppColors.playerBackground,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                PlayerSurface(
-                  viewType: cubit.viewType,
-                  viewParams: cubit.viewParams,
-                ),
-                PlayerVideoGestures(
-                  onTouchTap: _onTouchTap,
-                  onPointerTap: cubit.togglePlay,
-                  onPointerDoubleTap: cubit.canToggleFullscreen
-                      ? _toggleFullscreen
-                      : null,
-                  onDoubleTap: _seek,
-                ),
-                if (hint != null) PlayerSeekHint(direction: hint),
-                BlocSelector<
-                  PlayerCubit,
-                  PlayerState,
-                  (PlaybackSnapshot, bool, EpisodeNavigation)
-                >(
-                  selector: (state) =>
-                      (state.playback, state.isFullscreen, state.navigation),
-                  builder: (context, selected) {
-                    final (playback, isFullscreen, navigation) = selected;
-                    final shown = _controlsVisible || !playback.isPlaying;
-                    return Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        PlayerControlsFade(
-                          visible: shown,
-                          child: PlayerCenterControls(
-                            isPlaying: playback.isPlaying,
-                            onTogglePlay: cubit.togglePlay,
-                            onSeekBackward: () => _seek(SeekDirection.backward),
-                            onSeekForward: () => _seek(SeekDirection.forward),
-                          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              PlayerVideoGestures(
+                onTouchTap: _onTouchTap,
+                onPointerTap: cubit.togglePlay,
+                onPointerDoubleTap: cubit.canToggleFullscreen
+                    ? _toggleFullscreen
+                    : null,
+                onDoubleTap: _seek,
+              ),
+              if (hint != null) PlayerSeekHint(direction: hint),
+              BlocSelector<
+                PlayerCubit,
+                PlayerState,
+                (PlaybackSnapshot, bool, EpisodeNavigation)
+              >(
+                selector: (state) =>
+                    (state.playback, state.isFullscreen, state.navigation),
+                builder: (context, selected) {
+                  final (playback, isFullscreen, navigation) = selected;
+                  final shown = _controlsVisible || !playback.isPlaying;
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      PlayerControlsFade(
+                        visible: shown,
+                        child: PlayerCenterControls(
+                          isPlaying: playback.isPlaying,
+                          onTogglePlay: cubit.togglePlay,
+                          onSeekBackward: () => _seek(SeekDirection.backward),
+                          onSeekForward: () => _seek(SeekDirection.forward),
                         ),
-                        if (playback.isBuffering)
-                          const PlayerBufferingOverlay(),
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: MouseRegion(
-                            onEnter: _onBarEnter,
-                            onExit: _onBarExit,
-                            child: PlayerControlsFade(
-                              visible: shown,
-                              child: PlayerControlsBar(
-                                playback: playback,
-                                isFullscreen: isFullscreen,
-                                navigation: navigation,
-                              ),
+                      ),
+                      if (playback.isBuffering)
+                        PlayerBufferingOverlay(hasBackdrop: !shown),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: MouseRegion(
+                          onEnter: _onBarEnter,
+                          onExit: _onBarExit,
+                          child: PlayerControlsFade(
+                            visible: shown,
+                            child: PlayerControlsBar(
+                              playback: playback,
+                              isFullscreen: isFullscreen,
+                              navigation: navigation,
                             ),
                           ),
                         ),
-                        PlayerControlsFade(
-                          visible: shown,
-                          child: const SafeArea(
-                            child: Align(
-                              alignment: Alignment.topLeft,
-                              child: PlayerBackButton(
-                                color: AppColors.onPlayer,
-                              ),
+                      ),
+                      PlayerControlsFade(
+                        visible: shown,
+                        child: SafeArea(
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const PlayerBackButton(
+                                  color: AppColors.onPlayer,
+                                ),
+                                if (cubit.target is EpisodeTarget)
+                                  const PlayerEpisodePickerButton(
+                                    color: AppColors.onPlayer,
+                                  ),
+                              ],
                             ),
                           ),
                         ),
-                      ],
-                    );
-                  },
+                      ),
+                    ],
+                  );
+                },
+              ),
+              const SafeArea(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpacing.s,
+                      kMinInteractiveDimension + AppSpacing.s,
+                      AppSpacing.s,
+                      AppSpacing.s,
+                    ),
+                    child: PlayerResumeBanner(),
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

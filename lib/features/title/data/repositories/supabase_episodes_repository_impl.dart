@@ -18,6 +18,8 @@ class SupabaseEpisodesRepositoryImpl implements EpisodesRepository {
       'titles!inner(backdrop_path, is_published))';
   static const _columnsWithProgress =
       '$_columns, watch_progress(position_sec, duration_sec, is_finished)';
+  static const _seasonColumns =
+      'seasons!inner(season_number, title_id, titles!inner(is_published))';
 
   final sb.SupabaseClient _client;
   final EpisodeMapper _mapper;
@@ -44,6 +46,29 @@ class SupabaseEpisodesRepositoryImpl implements EpisodesRepository {
     }
     try {
       return [for (final row in rows) _mapper.fromRow(row)];
+    } on FormatException {
+      throw const TitleUnknownFailure();
+    }
+  }
+
+  @override
+  Future<({int titleId, int seasonNumber})?> getEpisodeSeason(
+    int episodeId,
+  ) async {
+    final Map<String, dynamic>? row;
+    try {
+      row = await _client
+          .from('episodes')
+          .select(_seasonColumns)
+          .eq('id', episodeId)
+          .eq('seasons.titles.is_published', true)
+          .maybeSingle();
+    } on Object catch (error) {
+      throw _failures.fromRequestError(error);
+    }
+    if (row == null) return null;
+    try {
+      return _mapper.seasonFromRow(row);
     } on FormatException {
       throw const TitleUnknownFailure();
     }

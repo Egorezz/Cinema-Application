@@ -9,10 +9,14 @@ import 'package:cinema_app/features/player/domain/entities/video_source.dart';
 import 'package:cinema_app/features/player/domain/failures/player_failure.dart';
 import 'package:cinema_app/features/player/domain/usecases/get_episode_navigation.dart';
 import 'package:cinema_app/features/player/domain/usecases/get_video_sources.dart';
+import 'package:cinema_app/features/player/domain/usecases/get_watch_progress.dart';
+import 'package:cinema_app/features/player/domain/usecases/save_watch_progress.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_state.dart';
+import 'package:cinema_app/features/title/domain/usecases/get_episode_season.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../../helpers/fake_episodes_repository.dart';
 import '../../../../../helpers/fake_player.dart';
 
 void main() {
@@ -30,12 +34,16 @@ void main() {
 
   late FakeVideoSourceRepository repository;
   late FakeEpisodeNavigationRepository navigation;
+  late FakeEpisodesRepository episodes;
+  late FakeWatchProgressRepository progress;
   late FakePlaybackEngine engine;
   late FakeFullscreenService fullscreen;
 
   setUp(() {
     repository = FakeVideoSourceRepository(result: [hls, mp4]);
     navigation = FakeEpisodeNavigationRepository();
+    episodes = FakeEpisodesRepository();
+    progress = FakeWatchProgressRepository();
     engine = FakePlaybackEngine();
     fullscreen = FakeFullscreenService();
   });
@@ -43,7 +51,12 @@ void main() {
   PlayerCubit buildFor(PlayerTarget target) => PlayerCubit(
     target: target,
     getVideoSources: GetVideoSources(repository: repository),
-    getEpisodeNavigation: GetEpisodeNavigation(repository: navigation),
+    getEpisodeNavigation: GetEpisodeNavigation(
+      repository: navigation,
+      getEpisodeSeason: GetEpisodeSeason(repository: episodes),
+    ),
+    getWatchProgress: GetWatchProgress(repository: progress),
+    saveWatchProgress: SaveWatchProgress(repository: progress),
     engine: engine,
     fullscreen: fullscreen,
   );
@@ -60,7 +73,19 @@ void main() {
     repository.resultsByTarget[EpisodeTarget(episodeId)] = [
       sourceOf(episodeId),
     ];
-    navigation.resultsById[episodeId] = episodeNavigation;
+    navigation.resultsById[episodeId] = (
+      previousId: episodeNavigation.previousId,
+      nextId: episodeNavigation.nextId,
+    );
+    if ((episodeNavigation.titleId, episodeNavigation.seasonNumber) case (
+      final int titleId,
+      final int seasonNumber,
+    )) {
+      episodes.seasonsByEpisode[episodeId] = (
+        titleId: titleId,
+        seasonNumber: seasonNumber,
+      );
+    }
   }
 
   test(
