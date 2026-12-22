@@ -13,6 +13,7 @@ class PlayerCenterControls extends StatelessWidget {
     super.key,
   });
 
+  static const double playButtonSize = 72;
   static const double _seekIconSize = 36;
   static const double _playIconSize = 56;
 
@@ -46,7 +47,11 @@ class PlayerCenterControls extends StatelessWidget {
           ],
           IconButton(
             key: const Key('player_center_play_button'),
-            style: style,
+            style: style.copyWith(
+              fixedSize: const WidgetStatePropertyAll(
+                Size.square(playButtonSize),
+              ),
+            ),
             tooltip: _isPlaying ? PlayerStrings.pause : PlayerStrings.play,
             onPressed: _onTogglePlay,
             iconSize: _playIconSize,

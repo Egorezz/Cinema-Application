@@ -183,7 +183,8 @@ class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
                           onSeekForward: () => _seek(SeekDirection.forward),
                         ),
                       ),
-                      if (playback.isBuffering) const PlayerBufferingOverlay(),
+                      if (playback.isBuffering)
+                        PlayerBufferingOverlay(hasBackdrop: !shown),
                       Positioned(
                         left: 0,
                         right: 0,

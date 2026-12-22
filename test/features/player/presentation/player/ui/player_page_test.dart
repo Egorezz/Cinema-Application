@@ -1025,6 +1025,17 @@ void main() {
     verifyNever(() => cubit.togglePlay());
   });
 
+  testWidgets('TC218: the buffering ring outlines the center play button', (
+    tester,
+  ) async {
+    await pumpPage(tester, const PlayerState(status: PlayerReady()));
+
+    expect(
+      tester.getRect(find.byKey(const Key('player_buffering'))),
+      tester.getRect(find.byKey(const Key('player_center_play_button'))),
+    );
+  });
+
   testWidgets('TC14: hiding the page saves the progress once', (tester) async {
     when(() => cubit.saveProgress()).thenAnswer((_) async {});
     addTearDown(
