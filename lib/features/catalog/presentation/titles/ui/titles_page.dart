@@ -70,6 +70,7 @@ class _TitlesPageState extends State<TitlesPage> {
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
       key: const Key('titles_page'),
+      bottomNavigationBar: AppBottomNav.forScreen(context),
       body: BlocConsumer<TitlesCubit, TitlesState>(
         listenWhen: (previous, current) => current.canLoadMore,
         listener: (context, state) => _scheduleLoadMoreCheck(),
@@ -79,7 +80,10 @@ class _TitlesPageState extends State<TitlesPage> {
             key: const Key('titles_scroll'),
             controller: _controller,
             slivers: [
-              AppSliverHeader(actions: widget._headerActions),
+              AppSliverHeader(
+                showSections: true,
+                actions: widget._headerActions,
+              ),
               SliverToBoxAdapter(
                 child: ContentContainer(
                   child: Padding(

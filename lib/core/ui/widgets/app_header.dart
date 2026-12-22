@@ -1,4 +1,6 @@
-import 'package:cinema_app/core/ui/widgets/app_header_line.dart';
+import 'package:cinema_app/core/ui/breakpoints.dart';
+import 'package:cinema_app/core/ui/theme/app_spacing.dart';
+import 'package:cinema_app/core/ui/widgets/app_section_links.dart';
 import 'package:cinema_app/core/ui/widgets/home_logo_link.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,6 +14,7 @@ class AppSliverHeader extends StatelessWidget {
     this._actions = const [],
     this._pinned,
     this._leading,
+    this._showSections = false,
   });
 
   /// Defaults to [HomeLogoLink].
@@ -21,20 +24,39 @@ class AppSliverHeader extends StatelessWidget {
   /// Defaults to `actions.isNotEmpty`.
   final bool? _pinned;
   final Widget? _leading;
+  final bool _showSections;
 
   bool get _isPinned => _pinned ?? _actions.isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
+    final withSections =
+        _showSections && context.screenSize != ScreenSize.mobile;
     return SliverAppBar(
       key: const Key('app_sliver_header'),
       pinned: _isPinned,
       floating: !_isPinned,
       snap: !_isPinned,
-      title: _title ?? const HomeLogoLink(),
+      title:
+          _title ??
+          (withSections
+              ? const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    HomeLogoLink(),
+                    SizedBox(width: AppSpacing.l),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: AppSectionLinks(),
+                      ),
+                    ),
+                  ],
+                )
+              : const HomeLogoLink()),
       leading: _leading,
       actions: _actions,
-      bottom: const AppHeaderLine(),
     );
   }
 }

@@ -77,6 +77,7 @@ class HomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       key: const Key('home_page'),
+      bottomNavigationBar: AppBottomNav.forScreen(context),
       body: BlocBuilder<HomeCubit, HomeState>(
         builder: (context, state) {
           final cubit = context.read<HomeCubit>();
@@ -95,7 +96,7 @@ class HomePage extends StatelessWidget {
           return CustomScrollView(
             key: const Key('home_scroll'),
             slivers: [
-              AppSliverHeader(actions: _headerActions),
+              AppSliverHeader(showSections: true, actions: _headerActions),
               if (state.showFailurePage && failure != null)
                 SliverFillRemaining(
                   hasScrollBody: false,

@@ -47,9 +47,10 @@ void main() {
     FakeVideoSourceRepository? videoSources,
     FakePlaybackEngine? engine,
     bool settle = true,
+    Size size = const Size(800, 1000),
   }) async {
     tester.view
-      ..physicalSize = const Size(800, 1000)
+      ..physicalSize = size
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -573,10 +574,38 @@ void main() {
     expect(card(3), findsNothing);
   });
 
-  testWidgets('TC26: home header has the catalog links', (tester) async {
+  testWidgets('TC26: home header has the section links', (tester) async {
     await pumpAt(tester, AppRoutes.home);
 
-    expect(find.byKey(const Key('catalog_nav_series')), findsOneWidget);
+    expect(find.byKey(const Key('nav_link_series')), findsOneWidget);
+  });
+
+  testWidgets('TC193: at 360 px only home, catalog and title pages show the '
+      'bottom bar', (tester) async {
+    const mobile = Size(360, 800);
+    final bottomNav = find.byKey(const Key('bottom_nav'));
+
+    await pumpAt(tester, AppRoutes.home, size: mobile);
+    expect(bottomNav, findsOneWidget);
+
+    for (final path in [AppRoutes.login, AppRoutes.about, '/no-such-page']) {
+      await pumpAt(tester, path, size: mobile);
+      expect(bottomNav, findsNothing, reason: path);
+    }
+
+    for (final (path, pageKey) in const [
+      (AppRoutes.subscriptions, 'coming_soon_subscriptions'),
+      ('/watch/1', 'player_page'),
+    ]) {
+      await pumpAt(
+        tester,
+        path,
+        size: mobile,
+        repository: FakeAuthRepository(user: user),
+      );
+      expect(find.byKey(Key(pageKey)), findsOneWidget);
+      expect(bottomNav, findsNothing, reason: path);
+    }
   });
 
   testWidgets('TC29: a guest on /login goes home by tapping the header logo', (
