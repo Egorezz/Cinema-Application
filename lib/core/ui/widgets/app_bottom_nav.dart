@@ -11,9 +11,11 @@ class AppBottomNav extends StatelessWidget {
 
   static const double _height = 64;
 
+  static Widget? forScreen(BuildContext context) =>
+      context.screenSize == ScreenSize.mobile ? const AppBottomNav() : null;
+
   @override
   Widget build(BuildContext context) {
-    if (context.screenSize != ScreenSize.mobile) return const SizedBox.shrink();
     final active = AppSection.fromUri(GoRouterState.of(context).uri);
     return Semantics(
       container: true,

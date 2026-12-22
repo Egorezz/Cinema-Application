@@ -70,7 +70,7 @@ class _TitlesPageState extends State<TitlesPage> {
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
       key: const Key('titles_page'),
-      bottomNavigationBar: const AppBottomNav(),
+      bottomNavigationBar: AppBottomNav.forScreen(context),
       body: BlocConsumer<TitlesCubit, TitlesState>(
         listenWhen: (previous, current) => current.canLoadMore,
         listener: (context, state) => _scheduleLoadMoreCheck(),

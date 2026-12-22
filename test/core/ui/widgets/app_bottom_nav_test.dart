@@ -6,8 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  Widget page(GoRouterState state) => Scaffold(
-    bottomNavigationBar: const AppBottomNav(),
+  Widget page(BuildContext context, GoRouterState state) => Scaffold(
+    bottomNavigationBar: AppBottomNav.forScreen(context),
     body: CustomScrollView(
       slivers: [
         const AppSliverHeader(showSections: true),
@@ -24,8 +24,8 @@ void main() {
     final router = GoRouter(
       initialLocation: '/titles?type=series',
       routes: [
-        GoRoute(path: '/', builder: (context, state) => page(state)),
-        GoRoute(path: '/titles', builder: (context, state) => page(state)),
+        GoRoute(path: '/', builder: page),
+        GoRoute(path: '/titles', builder: page),
       ],
     );
     addTearDown(router.dispose);
@@ -61,9 +61,15 @@ void main() {
     expect(router.state.uri.toString(), '/');
   });
 
-  testWidgets('TC192: at 1024 px there is no bottom bar', (tester) async {
+  testWidgets('TC192: at 1024 px the page gets no bottom bar slot', (
+    tester,
+  ) async {
     await pumpAt(tester, 1024);
 
     expect(find.byKey(const Key('bottom_nav')), findsNothing);
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold)).bottomNavigationBar,
+      isNull,
+    );
   });
 }

@@ -66,7 +66,7 @@ class TitlePage extends StatelessWidget {
       listener: _showShareResult,
       child: Scaffold(
         key: const Key('title_page'),
-        bottomNavigationBar: const AppBottomNav(),
+        bottomNavigationBar: AppBottomNav.forScreen(context),
         body: BlocBuilder<TitleCubit, TitleState>(
           builder: (context, state) => CustomScrollView(
             slivers: [

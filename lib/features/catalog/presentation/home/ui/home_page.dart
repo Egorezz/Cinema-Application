@@ -77,7 +77,7 @@ class HomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       key: const Key('home_page'),
-      bottomNavigationBar: const AppBottomNav(),
+      bottomNavigationBar: AppBottomNav.forScreen(context),
       body: BlocBuilder<HomeCubit, HomeState>(
         builder: (context, state) {
           final cubit = context.read<HomeCubit>();
