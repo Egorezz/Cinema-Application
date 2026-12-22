@@ -56,6 +56,7 @@ import 'package:cinema_app/features/player/domain/usecases/get_episode_navigatio
 import 'package:cinema_app/features/player/domain/usecases/get_video_sources.dart';
 import 'package:cinema_app/features/player/domain/usecases/get_watch_progress.dart';
 import 'package:cinema_app/features/player/domain/usecases/save_watch_progress.dart';
+import 'package:cinema_app/features/player/presentation/player/bloc/episode_picker_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/title/data/mappers/episode_mapper.dart';
 import 'package:cinema_app/features/title/data/mappers/watch_target_mapper.dart';
@@ -67,6 +68,7 @@ import 'package:cinema_app/features/title/domain/repositories/episodes_repositor
 import 'package:cinema_app/features/title/domain/repositories/title_details_repository.dart';
 import 'package:cinema_app/features/title/domain/repositories/watch_target_repository.dart';
 import 'package:cinema_app/features/title/domain/services/link_share_service.dart';
+import 'package:cinema_app/features/title/domain/usecases/get_episode_season.dart';
 import 'package:cinema_app/features/title/domain/usecases/get_season_episodes.dart';
 import 'package:cinema_app/features/title/domain/usecases/get_title_details.dart';
 import 'package:cinema_app/features/title/domain/usecases/get_watch_target.dart';
@@ -302,6 +304,9 @@ class AppDependencies {
       ..registerLazySingleton(
         () => GetSeasonEpisodes(repository: _locator<EpisodesRepository>()),
       )
+      ..registerLazySingleton(
+        () => GetEpisodeSeason(repository: _locator<EpisodesRepository>()),
+      )
       ..registerFactoryParam<EpisodesCubit, int, int>(
         (titleId, seasonNumber) => EpisodesCubit(
           titleId: titleId,
@@ -335,6 +340,13 @@ class AppDependencies {
       ..registerLazySingleton(
         () => GetEpisodeNavigation(
           repository: _locator<EpisodeNavigationRepository>(),
+          getEpisodeSeason: _locator<GetEpisodeSeason>(),
+        ),
+      )
+      ..registerFactory(
+        () => EpisodePickerCubit(
+          getTitleDetails: _locator<GetTitleDetails>(),
+          getSeasonEpisodes: _locator<GetSeasonEpisodes>(),
         ),
       )
       ..registerLazySingleton(

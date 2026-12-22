@@ -16,6 +16,8 @@ abstract final class PlayerStrings {
   static const seekForwardHint = '+10 сек';
   static const previousEpisode = 'Предыдущая серия';
   static const nextEpisode = 'Следующая серия';
+  static const episodes = 'Серии';
+  static const closeEpisodes = 'Закрыть список серий';
   static const resume = 'Продолжить';
   static const dismissResume = 'Закрыть';
 

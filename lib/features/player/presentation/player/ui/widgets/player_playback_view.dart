@@ -4,6 +4,7 @@ import 'package:cinema_app/core/ui/theme/app_colors.dart';
 import 'package:cinema_app/core/ui/theme/app_spacing.dart';
 import 'package:cinema_app/features/player/domain/entities/episode_navigation.dart';
 import 'package:cinema_app/features/player/domain/entities/playback_snapshot.dart';
+import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_state.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_back_button.dart';
@@ -11,6 +12,7 @@ import 'package:cinema_app/features/player/presentation/player/ui/widgets/player
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_center_controls.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_controls_bar.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_controls_fade.dart';
+import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_episode_picker_button.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_resume_banner.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_seek_hint.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_video_gestures.dart';
@@ -181,7 +183,8 @@ class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
                           onSeekForward: () => _seek(SeekDirection.forward),
                         ),
                       ),
-                      if (playback.isBuffering) const PlayerBufferingOverlay(),
+                      if (playback.isBuffering)
+                        PlayerBufferingOverlay(hasBackdrop: !shown),
                       Positioned(
                         left: 0,
                         right: 0,
@@ -201,10 +204,21 @@ class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
                       ),
                       PlayerControlsFade(
                         visible: shown,
-                        child: const SafeArea(
+                        child: SafeArea(
                           child: Align(
-                            alignment: Alignment.topLeft,
-                            child: PlayerBackButton(color: AppColors.onPlayer),
+                            alignment: Alignment.topCenter,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const PlayerBackButton(
+                                  color: AppColors.onPlayer,
+                                ),
+                                if (cubit.target is EpisodeTarget)
+                                  const PlayerEpisodePickerButton(
+                                    color: AppColors.onPlayer,
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

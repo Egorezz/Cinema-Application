@@ -5,4 +5,6 @@ abstract interface class EpisodesRepository {
     required int titleId,
     required int seasonNumber,
   });
+
+  Future<({int titleId, int seasonNumber})?> getEpisodeSeason(int episodeId);
 }

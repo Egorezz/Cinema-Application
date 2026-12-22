@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cinema_app/features/player/domain/entities/episode_navigation.dart';
 import 'package:cinema_app/features/player/domain/entities/playback_snapshot.dart';
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/domain/entities/video_source.dart';
@@ -33,22 +32,19 @@ class FakeVideoSourceRepository implements VideoSourceRepository {
 }
 
 class FakeEpisodeNavigationRepository implements EpisodeNavigationRepository {
-  FakeEpisodeNavigationRepository({this.result = EpisodeNavigation.none});
-
-  EpisodeNavigation result;
   PlayerFailure? failure;
   final List<int> requests = [];
-  final Map<int, EpisodeNavigation> resultsById = {};
+  final Map<int, ({int? previousId, int? nextId})> resultsById = {};
   final Map<int, Future<void>> gates = {};
 
   @override
-  Future<EpisodeNavigation> navigation(int episodeId) async {
+  Future<({int? previousId, int? nextId})> neighbours(int episodeId) async {
     requests.add(episodeId);
     final gate = gates[episodeId];
     if (gate != null) await gate;
     final error = failure;
     if (error != null) throw error;
-    return resultsById[episodeId] ?? result;
+    return resultsById[episodeId] ?? (previousId: null, nextId: null);
   }
 }
 

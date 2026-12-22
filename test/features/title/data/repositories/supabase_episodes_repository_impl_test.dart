@@ -50,6 +50,27 @@ class _RecordingFilterBuilder extends Fake
     calls.add('order($column, ascending: $ascending)');
     return _ListBuilder(_result);
   }
+
+  @override
+  sb.PostgrestTransformBuilder<sb.PostgrestMap?> maybeSingle() {
+    calls.add('maybeSingle()');
+    return _MaybeSingleBuilder(_result);
+  }
+}
+
+class _MaybeSingleBuilder extends Fake
+    implements sb.PostgrestTransformBuilder<sb.PostgrestMap?> {
+  _MaybeSingleBuilder(this._result);
+
+  final Future<sb.PostgrestList> Function() _result;
+
+  @override
+  Future<R> then<R>(
+    FutureOr<R> Function(sb.PostgrestMap? value) onValue, {
+    Function? onError,
+  }) => _result()
+      .then((rows) => rows.firstOrNull)
+      .then(onValue, onError: onError);
 }
 
 class _ListBuilder extends Fake
@@ -144,6 +165,52 @@ void main() {
     await expectLater(
       repository.getSeasonEpisodes(titleId: 7, seasonNumber: 2),
       throwsA(isA<TitleNetworkFailure>()),
+    );
+  });
+
+  test('TC201: getEpisodeSeason filters by id and published and maps the row, '
+      'no row gives null, errors map to failures', () async {
+    const seasonColumns =
+        'seasons!inner(season_number, title_id, titles!inner(is_published))';
+    final calls = stubEpisodes(
+      () async => [
+        {
+          'seasons': {
+            'season_number': 0,
+            'title_id': 5,
+            'titles': {'is_published': true},
+          },
+        },
+      ],
+    );
+
+    expect(await repository.getEpisodeSeason(2), (titleId: 5, seasonNumber: 0));
+    expect(calls, [
+      'select($seasonColumns)',
+      'eq(id, 2)',
+      'eq(seasons.titles.is_published, true)',
+      'maybeSingle()',
+    ]);
+
+    stubEpisodes(() async => []);
+    expect(await repository.getEpisodeSeason(2), isNull);
+
+    stubEpisodes(() async => throw Exception('XMLHttpRequest error'));
+    await expectLater(
+      repository.getEpisodeSeason(2),
+      throwsA(isA<TitleNetworkFailure>()),
+    );
+
+    stubEpisodes(
+      () async => [
+        {
+          'seasons': {'season_number': 'one', 'title_id': 5},
+        },
+      ],
+    );
+    await expectLater(
+      repository.getEpisodeSeason(2),
+      throwsA(isA<TitleUnknownFailure>()),
     );
   });
 }
