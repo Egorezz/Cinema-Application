@@ -47,19 +47,4 @@ void main() {
 
     verifyNever(() => cubit.open(any()));
   });
-
-  testWidgets('TC14: hiding the page saves the progress once', (tester) async {
-    when(() => cubit.saveProgress()).thenAnswer((_) async {});
-    addTearDown(
-      () => tester.binding.handleAppLifecycleStateChanged(
-        AppLifecycleState.resumed,
-      ),
-    );
-    await pumpSync(tester, const EpisodeTarget(5));
-
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-    await tester.pump();
-
-    verify(() => cubit.saveProgress()).called(1);
-  });
 }
