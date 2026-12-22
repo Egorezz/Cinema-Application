@@ -45,13 +45,17 @@ import 'package:cinema_app/features/player/data/engine/playback_engine_impl.dart
 import 'package:cinema_app/features/player/data/fullscreen/fullscreen_service_impl.dart';
 import 'package:cinema_app/features/player/data/repositories/supabase_episode_navigation_repository_impl.dart';
 import 'package:cinema_app/features/player/data/repositories/supabase_video_source_repository_impl.dart';
+import 'package:cinema_app/features/player/data/repositories/supabase_watch_progress_repository_impl.dart';
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/domain/repositories/episode_navigation_repository.dart';
 import 'package:cinema_app/features/player/domain/repositories/video_source_repository.dart';
+import 'package:cinema_app/features/player/domain/repositories/watch_progress_repository.dart';
 import 'package:cinema_app/features/player/domain/services/fullscreen_service.dart';
 import 'package:cinema_app/features/player/domain/services/playback_engine.dart';
 import 'package:cinema_app/features/player/domain/usecases/get_episode_navigation.dart';
 import 'package:cinema_app/features/player/domain/usecases/get_video_sources.dart';
+import 'package:cinema_app/features/player/domain/usecases/get_watch_progress.dart';
+import 'package:cinema_app/features/player/domain/usecases/save_watch_progress.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/title/data/mappers/episode_mapper.dart';
 import 'package:cinema_app/features/title/data/mappers/watch_target_mapper.dart';
@@ -116,6 +120,9 @@ class AppDependencies {
       )
       ..registerSingleton<EpisodeNavigationRepository>(
         SupabaseEpisodeNavigationRepositoryImpl(client),
+      )
+      ..registerSingleton<WatchProgressRepository>(
+        SupabaseWatchProgressRepositoryImpl(client),
       );
   }
 
@@ -330,11 +337,20 @@ class AppDependencies {
           repository: _locator<EpisodeNavigationRepository>(),
         ),
       )
+      ..registerLazySingleton(
+        () => GetWatchProgress(repository: _locator<WatchProgressRepository>()),
+      )
+      ..registerLazySingleton(
+        () =>
+            SaveWatchProgress(repository: _locator<WatchProgressRepository>()),
+      )
       ..registerFactoryParam<PlayerCubit, PlayerTarget, void>(
         (target, _) => PlayerCubit(
           target: target,
           getVideoSources: _locator<GetVideoSources>(),
           getEpisodeNavigation: _locator<GetEpisodeNavigation>(),
+          getWatchProgress: _locator<GetWatchProgress>(),
+          saveWatchProgress: _locator<SaveWatchProgress>(),
           engine: _locator<PlaybackEngine>(),
           fullscreen: _locator<FullscreenService>(),
         ),

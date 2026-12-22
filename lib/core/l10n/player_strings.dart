@@ -16,4 +16,8 @@ abstract final class PlayerStrings {
   static const seekForwardHint = '+10 сек';
   static const previousEpisode = 'Предыдущая серия';
   static const nextEpisode = 'Следующая серия';
+  static const resume = 'Продолжить';
+  static const dismissResume = 'Закрыть';
+
+  static String resumePrompt(String time) => 'Продолжить просмотр с $time?';
 }

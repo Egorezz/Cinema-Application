@@ -6,6 +6,8 @@ export 'player_controls_fade.dart';
 export 'player_episode_button.dart';
 export 'player_episode_navigation.dart';
 export 'player_playback_view.dart';
+export 'player_progress_saver.dart';
+export 'player_resume_banner.dart';
 export 'player_seek_bar.dart';
 export 'player_seek_hint.dart';
 export 'player_surface.dart';

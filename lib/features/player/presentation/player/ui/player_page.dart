@@ -14,53 +14,72 @@ class PlayerPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<PlayerCubit, PlayerState>(
-      buildWhen: (previous, current) =>
-          previous.status != current.status ||
-          previous.navigation != current.navigation,
-      builder: (context, state) {
-        final isReady = state.status is PlayerReady;
-        final showsNavigation =
-            context.read<PlayerCubit>().target is EpisodeTarget &&
-            (state.status is PlayerNoSources || state.status is PlayerFailed);
-        return Scaffold(
-          key: const Key('player_page'),
-          backgroundColor: isReady ? AppColors.playerBackground : null,
-          body: Stack(
-            fit: StackFit.expand,
-            children: [
-              switch (state.status) {
-                PlayerLoading() => const Center(
-                  child: CircularProgressIndicator(key: Key('player_loading')),
+    return PlayerProgressSaver(
+      child: BlocBuilder<PlayerCubit, PlayerState>(
+        buildWhen: (previous, current) =>
+            previous.status != current.status ||
+            previous.navigation != current.navigation,
+        builder: (context, state) {
+          final cubit = context.read<PlayerCubit>();
+          final isReady = state.status is PlayerReady;
+          final cover = Theme.of(context).scaffoldBackgroundColor;
+          final showsNavigation =
+              cubit.target is EpisodeTarget &&
+              (state.status is PlayerNoSources || state.status is PlayerFailed);
+          return Scaffold(
+            key: const Key('player_page'),
+            backgroundColor: AppColors.playerBackground,
+            body: Stack(
+              fit: StackFit.expand,
+              children: [
+                PlayerSurface(
+                  viewType: cubit.viewType,
+                  viewParams: cubit.viewParams,
                 ),
-                PlayerReady() => const PlayerPlaybackView(),
-                PlayerNoSources() => const EmptyView(
-                  title: PlayerStrings.noSources,
-                ),
-                PlayerFailed(:final failure) => FailureView(
-                  failure: failure,
-                  message: failure.message,
-                  onRetry: context.read<PlayerCubit>().load,
-                ),
-              },
-              if (!isReady)
-                SafeArea(
-                  child: Align(
-                    alignment: Alignment.topLeft,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const PlayerBackButton(),
-                        if (showsNavigation)
-                          PlayerEpisodeNavigation(navigation: state.navigation),
-                      ],
+                switch (state.status) {
+                  PlayerLoading() => ColoredBox(
+                    color: cover,
+                    child: const Center(
+                      child: CircularProgressIndicator(
+                        key: Key('player_loading'),
+                      ),
                     ),
                   ),
-                ),
-            ],
-          ),
-        );
-      },
+                  PlayerReady() => const PlayerPlaybackView(),
+                  PlayerNoSources() => ColoredBox(
+                    color: cover,
+                    child: const EmptyView(title: PlayerStrings.noSources),
+                  ),
+                  PlayerFailed(:final failure) => ColoredBox(
+                    color: cover,
+                    child: FailureView(
+                      failure: failure,
+                      message: failure.message,
+                      onRetry: cubit.load,
+                    ),
+                  ),
+                },
+                if (!isReady)
+                  SafeArea(
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const PlayerBackButton(),
+                          if (showsNavigation)
+                            PlayerEpisodeNavigation(
+                              navigation: state.navigation,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

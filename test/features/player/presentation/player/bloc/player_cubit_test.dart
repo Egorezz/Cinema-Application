@@ -9,6 +9,8 @@ import 'package:cinema_app/features/player/domain/entities/video_source.dart';
 import 'package:cinema_app/features/player/domain/failures/player_failure.dart';
 import 'package:cinema_app/features/player/domain/usecases/get_episode_navigation.dart';
 import 'package:cinema_app/features/player/domain/usecases/get_video_sources.dart';
+import 'package:cinema_app/features/player/domain/usecases/get_watch_progress.dart';
+import 'package:cinema_app/features/player/domain/usecases/save_watch_progress.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_state.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,12 +32,14 @@ void main() {
 
   late FakeVideoSourceRepository repository;
   late FakeEpisodeNavigationRepository navigation;
+  late FakeWatchProgressRepository progress;
   late FakePlaybackEngine engine;
   late FakeFullscreenService fullscreen;
 
   setUp(() {
     repository = FakeVideoSourceRepository(result: [hls, mp4]);
     navigation = FakeEpisodeNavigationRepository();
+    progress = FakeWatchProgressRepository();
     engine = FakePlaybackEngine();
     fullscreen = FakeFullscreenService();
   });
@@ -44,6 +48,8 @@ void main() {
     target: target,
     getVideoSources: GetVideoSources(repository: repository),
     getEpisodeNavigation: GetEpisodeNavigation(repository: navigation),
+    getWatchProgress: GetWatchProgress(repository: progress),
+    saveWatchProgress: SaveWatchProgress(repository: progress),
     engine: engine,
     fullscreen: fullscreen,
   );

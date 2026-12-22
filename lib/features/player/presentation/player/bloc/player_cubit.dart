@@ -2,12 +2,18 @@ import 'dart:async';
 import 'dart:developer';
 
 import 'package:cinema_app/features/player/domain/entities/episode_navigation.dart';
+import 'package:cinema_app/features/player/domain/entities/playback_snapshot.dart';
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
+import 'package:cinema_app/features/player/domain/entities/watch_progress.dart';
 import 'package:cinema_app/features/player/domain/failures/player_failure.dart';
 import 'package:cinema_app/features/player/domain/services/fullscreen_service.dart';
 import 'package:cinema_app/features/player/domain/services/playback_engine.dart';
+import 'package:cinema_app/features/player/domain/services/playback_start_position.dart';
+import 'package:cinema_app/features/player/domain/services/watch_progress_tracker.dart';
 import 'package:cinema_app/features/player/domain/usecases/get_episode_navigation.dart';
 import 'package:cinema_app/features/player/domain/usecases/get_video_sources.dart';
+import 'package:cinema_app/features/player/domain/usecases/get_watch_progress.dart';
+import 'package:cinema_app/features/player/domain/usecases/save_watch_progress.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_state.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -16,14 +22,17 @@ class PlayerCubit extends Cubit<PlayerState> {
     required this._target,
     required this._getVideoSources,
     required this._getEpisodeNavigation,
+    required this._getWatchProgress,
+    required SaveWatchProgress saveWatchProgress,
     required this._engine,
     required this._fullscreen,
-  }) : super(PlayerState(isFullscreen: _fullscreen.isFullscreen)) {
+  }) : _progress = WatchProgressTracker(
+         target: _target,
+         save: saveWatchProgress,
+       ),
+       super(PlayerState(isFullscreen: _fullscreen.isFullscreen)) {
     _subscriptions = [
-      _engine.snapshots.listen((snapshot) {
-        _emit(state.copyWith(playback: snapshot));
-        _applyPendingStart(snapshot.duration);
-      }),
+      _engine.snapshots.listen(_onSnapshot),
       _engine.failures.listen(
         (failure) => _emit(state.copyWith(status: PlayerFailed(failure))),
       ),
@@ -31,19 +40,24 @@ class PlayerCubit extends Cubit<PlayerState> {
         (isFullscreen) => _emit(state.copyWith(isFullscreen: isFullscreen)),
       ),
     ];
+    _ticker = Timer.periodic(saveInterval, (_) => _onTick());
   }
 
   static const seekStep = Duration(seconds: 10);
+  static const saveInterval = Duration(seconds: 15);
+  static const resumeOfferTimeout = Duration(seconds: 30);
 
   PlayerTarget _target;
   final GetVideoSources _getVideoSources;
   final GetEpisodeNavigation _getEpisodeNavigation;
+  final GetWatchProgress _getWatchProgress;
+  final WatchProgressTracker _progress;
+  final PlaybackStartPosition _start = PlaybackStartPosition();
   final PlaybackEngine _engine;
   final FullscreenService _fullscreen;
   late final List<StreamSubscription<Object>> _subscriptions;
+  late final Timer _ticker;
   int _loadGeneration = 0;
-  Duration? _pendingStart;
-  bool _durationReset = false;
 
   PlayerTarget get target => _target;
 
@@ -58,40 +72,66 @@ class PlayerCubit extends Cubit<PlayerState> {
 
   Future<void> open(PlayerTarget target, {Duration? startAt}) async {
     if (target == _target) return;
+    _queueSave();
     _target = target;
+    _progress.switchTo(target);
+    _start.clear();
     await load(startAt: startAt);
   }
 
   Future<void> load({Duration? startAt}) async {
-    _pendingStart = startAt != null && startAt > Duration.zero ? startAt : null;
-    _durationReset = state.playback.duration == Duration.zero;
+    final hasFailed = state.status is PlayerFailed;
+    final isRetry = hasFailed && _progress.lastPosition > Duration.zero;
+    _start.request(
+      isRetry
+          ? _progress.lastPosition
+          : startAt ?? (hasFailed ? _start.requested : null),
+      currentDuration: state.playback.duration,
+    );
     final generation = ++_loadGeneration;
     final target = _target;
     final keepsPlaybackView = state.status is PlayerReady;
+    _progress.detach();
     _emit(
       state.copyWith(
         status: keepsPlaybackView ? state.status : const PlayerLoading(),
         navigation: EpisodeNavigation.none,
+        clearResumeOffer: true,
       ),
     );
     if (target case EpisodeTarget(:final episodeId)) {
       unawaited(_loadNavigation(episodeId, generation));
     }
+    final progress = _start.requested != null
+        ? Future<WatchProgress?>.value()
+        : _loadProgress(target);
     try {
       final sources = await _getVideoSources(target);
       if (_isStale(generation)) return;
       if (sources.isEmpty) {
-        _pendingStart = null;
+        _start.cancelPending();
+        _engine.pause();
         _emit(state.copyWith(status: const PlayerNoSources()));
         return;
       }
+      final saved = await progress;
+      if (_isStale(generation)) return;
       await _engine.load(sources.first);
       if (_isStale(generation) || state.status is PlayerFailed) return;
-      _emit(state.copyWith(status: const PlayerReady()));
+      _progress.attach(
+        wasFinished: isRetry ? null : saved?.isFinished ?? false,
+      );
+      _emit(
+        state.copyWith(
+          status: const PlayerReady(),
+          resumeOffer: _resumeOfferFrom(saved),
+        ),
+      );
       await _engine.play();
     } on PlayerFailure catch (failure) {
       if (_isStale(generation)) return;
-      _pendingStart = null;
+      _start.cancelPending();
+      _engine.pause();
       _emit(state.copyWith(status: PlayerFailed(failure)));
     } on Object catch (error, stackTrace) {
       log(
@@ -101,22 +141,51 @@ class PlayerCubit extends Cubit<PlayerState> {
         stackTrace: stackTrace,
       );
       if (_isStale(generation)) return;
-      _pendingStart = null;
+      _start.cancelPending();
+      _engine.pause();
       _emit(state.copyWith(status: const PlayerFailed(PlayerUnknownFailure())));
     }
   }
 
-  bool _isStale(int generation) => isClosed || generation != _loadGeneration;
+  Future<void> saveProgress() {
+    _queueSave();
+    return _progress.pendingSave;
+  }
 
-  void _applyPendingStart(Duration duration) {
-    if (duration == Duration.zero) {
-      _durationReset = true;
+  void acceptResume() {
+    final offer = state.resumeOffer;
+    if (offer == null) return;
+    _emit(state.copyWith(clearResumeOffer: true));
+    if (state.playback.duration > Duration.zero) {
+      _engine.seek(offer);
       return;
     }
-    final start = _pendingStart;
-    if (start == null || !_durationReset) return;
-    _pendingStart = null;
-    if (start < duration) _engine.seek(start);
+    _start.deferUntilDuration(offer);
+  }
+
+  void dismissResume() => _emit(state.copyWith(clearResumeOffer: true));
+
+  bool _isStale(int generation) => isClosed || generation != _loadGeneration;
+
+  Future<WatchProgress?> _loadProgress(PlayerTarget target) async {
+    try {
+      return await _getWatchProgress(target);
+    } on Object catch (error, stackTrace) {
+      log(
+        'watch progress load failed',
+        name: 'player',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
+
+  Duration? _resumeOfferFrom(WatchProgress? progress) {
+    if (progress == null || progress.isFinished) return null;
+    if (progress.position.inSeconds <= 0) return null;
+    if (progress.position >= progress.duration) return null;
+    return progress.position;
   }
 
   Future<void> _loadNavigation(int episodeId, int generation) async {
@@ -134,6 +203,27 @@ class PlayerCubit extends Cubit<PlayerState> {
     }
   }
 
+  void _onSnapshot(PlaybackSnapshot snapshot) {
+    final wasPlaying = state.playback.isPlaying;
+    _progress.track(snapshot);
+    final offerExpired =
+        state.resumeOffer != null && snapshot.position >= resumeOfferTimeout;
+    _emit(state.copyWith(playback: snapshot, clearResumeOffer: offerExpired));
+    final start = _start.takeFor(snapshot.duration);
+    if (start != null) _engine.seek(start);
+    final hasPaused = wasPlaying && !snapshot.isPlaying;
+    if (hasPaused || _progress.crossesFinish(snapshot)) _queueSave();
+  }
+
+  void _onTick() {
+    if (state.playback.isPlaying) _queueSave();
+  }
+
+  void _queueSave() {
+    if (state.resumeOffer != null) return;
+    _progress.save(state.playback);
+  }
+
   Future<void> togglePlay() async {
     if (state.playback.isPlaying) {
       _engine.pause();
@@ -148,6 +238,7 @@ class PlayerCubit extends Cubit<PlayerState> {
     final clamped = position < Duration.zero
         ? Duration.zero
         : (position > duration ? duration : position);
+    _emit(state.copyWith(clearResumeOffer: true));
     _engine.seek(clamped);
   }
 
@@ -182,12 +273,16 @@ class PlayerCubit extends Cubit<PlayerState> {
 
   @override
   Future<void> close() async {
+    _ticker.cancel();
+    _loadGeneration++;
+    _queueSave();
     if (_fullscreen.isFullscreen) await _fullscreen.exit();
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }
     await _engine.dispose();
     await _fullscreen.dispose();
+    await _progress.pendingSave;
     await super.close();
   }
 }
