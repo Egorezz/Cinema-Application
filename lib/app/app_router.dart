@@ -26,6 +26,7 @@ import 'package:cinema_app/features/catalog/presentation/home/ui/home_page.dart'
 import 'package:cinema_app/features/catalog/presentation/titles/bloc/titles_cubit.dart';
 import 'package:cinema_app/features/catalog/presentation/titles/ui/titles_page.dart';
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
+import 'package:cinema_app/features/player/presentation/player/bloc/episode_picker_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/player_page.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/widgets.dart';
@@ -244,12 +245,17 @@ class AppRouter {
   ) {
     if (id == null) return NotFoundPage(path: state.uri.toString());
     final startAt = AppRoutes.startAtOf(state.uri.queryParameters);
-    return BlocProvider(
-      create: (_) {
-        final cubit = _locator<PlayerCubit>(param1: target(id));
-        unawaited(cubit.load(startAt: startAt));
-        return cubit;
-      },
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) {
+            final cubit = _locator<PlayerCubit>(param1: target(id));
+            unawaited(cubit.load(startAt: startAt));
+            return cubit;
+          },
+        ),
+        BlocProvider(create: (_) => _locator<EpisodePickerCubit>()),
+      ],
       child: PlayerTargetSync(
         target: target(id),
         startAt: startAt,

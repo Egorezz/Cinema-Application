@@ -67,14 +67,18 @@ class PlayerPage extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const PlayerBackButton(),
-                          if (showsNavigation)
+                          if (showsNavigation) ...[
                             PlayerEpisodeNavigation(
                               navigation: state.navigation,
                             ),
+                            const PlayerEpisodePickerButton(),
+                          ],
                         ],
                       ),
                     ),
                   ),
+                if (cubit.target case EpisodeTarget(:final episodeId))
+                  PlayerEpisodePicker(currentEpisodeId: episodeId),
               ],
             ),
           );

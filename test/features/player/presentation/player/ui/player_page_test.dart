@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cinema_app/core/l10n/player_strings.dart';
 import 'package:cinema_app/core/l10n/strings.dart';
+import 'package:cinema_app/core/l10n/title_strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/ui/theme/app_spacing.dart';
 import 'package:cinema_app/core/ui/theme/app_theme.dart';
@@ -10,11 +11,14 @@ import 'package:cinema_app/features/player/domain/entities/episode_navigation.da
 import 'package:cinema_app/features/player/domain/entities/playback_snapshot.dart';
 import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/domain/failures/player_failure.dart';
+import 'package:cinema_app/features/player/presentation/player/bloc/episode_picker_cubit.dart';
+import 'package:cinema_app/features/player/presentation/player/bloc/episode_picker_state.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_state.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/player_page.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_controls_fade.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_surface.dart';
+import 'package:cinema_app/features/title/domain/failures/title_failure.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +27,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockPlayerCubit extends MockCubit<PlayerState> implements PlayerCubit;
+
+class _MockEpisodePickerCubit extends MockCubit<EpisodePickerState>
+    implements EpisodePickerCubit;
 
 void main() {
   const playback = PlaybackSnapshot(
@@ -34,6 +41,7 @@ void main() {
   const readyState = PlayerState(status: PlayerReady(), playback: playback);
 
   late _MockPlayerCubit cubit;
+  late _MockEpisodePickerCubit picker;
 
   setUpAll(() => registerFallbackValue(Duration.zero));
 
@@ -49,7 +57,28 @@ void main() {
     when(() => cubit.seekBackward()).thenAnswer((_) {});
     when(() => cubit.seekForward()).thenAnswer((_) {});
     when(() => cubit.target).thenReturn(const EpisodeTarget(5));
+    picker = _MockEpisodePickerCubit();
+    whenListen(
+      picker,
+      const Stream<EpisodePickerState>.empty(),
+      initialState: const EpisodePickerState(),
+    );
+    when(
+      () => picker.open(
+        titleId: any(named: 'titleId'),
+        seasonNumber: any(named: 'seasonNumber'),
+      ),
+    ).thenAnswer((_) async {});
+    when(() => picker.retry()).thenAnswer((_) async {});
   });
+
+  Widget buildPage() => MultiBlocProvider(
+    providers: [
+      BlocProvider<PlayerCubit>.value(value: cubit),
+      BlocProvider<EpisodePickerCubit>.value(value: picker),
+    ],
+    child: const PlayerPage(),
+  );
 
   Future<GoRouter> pumpRouterPage(
     WidgetTester tester,
@@ -61,10 +90,7 @@ void main() {
       routes: [
         GoRoute(
           path: AppRoutes.watchEpisode,
-          builder: (context, routeState) => BlocProvider<PlayerCubit>.value(
-            value: cubit,
-            child: const PlayerPage(),
-          ),
+          builder: (context, routeState) => buildPage(),
         ),
       ],
     );
@@ -83,10 +109,7 @@ void main() {
   }) async {
     whenListen(cubit, const Stream<PlayerState>.empty(), initialState: state);
     Widget player(BuildContext context, GoRouterState routeState) =>
-        BlocProvider<PlayerCubit>.value(
-          value: cubit,
-          child: const PlayerPage(),
-        );
+        buildPage();
     final router = GoRouter(
       initialLocation: '/title/5',
       routes: [
@@ -134,14 +157,7 @@ void main() {
   }) async {
     whenListen(cubit, updates, initialState: state);
     await tester.pumpWidget(
-      MaterialApp(
-        key: UniqueKey(),
-        theme: AppTheme.light(),
-        home: BlocProvider<PlayerCubit>.value(
-          value: cubit,
-          child: const PlayerPage(),
-        ),
-      ),
+      MaterialApp(key: UniqueKey(), theme: AppTheme.light(), home: buildPage()),
     );
     await tester.pump();
   }
@@ -923,6 +939,90 @@ void main() {
     final back = tester.getRect(find.byKey(const Key('player_back_button')));
 
     expect(banner.overlaps(back), isFalse);
+  });
+
+  testWidgets('TC207: the episodes button opens the picker without touching '
+      'playback, is disabled without a title and absent on a movie and while '
+      'loading', (tester) async {
+    const navigation = EpisodeNavigation(titleId: 7, seasonNumber: 2);
+    final button = find.byKey(const Key('player_episodes_button'));
+    for (final state in [
+      readyState,
+      const PlayerState(status: PlayerNoSources()),
+      const PlayerState(status: PlayerFailed(PlayerUnknownFailure())),
+    ]) {
+      await pumpPage(tester, state);
+
+      expect(tester.widget<IconButton>(button).onPressed, isNull);
+
+      await pumpPage(tester, state.copyWith(navigation: navigation));
+      await tester.tap(button, kind: PointerDeviceKind.mouse);
+      await tester.pump(kDoubleTapTimeout);
+
+      verify(() => picker.open(titleId: 7, seasonNumber: 2)).called(1);
+    }
+    verifyNever(() => cubit.togglePlay());
+    verifyNever(() => cubit.seek(any()));
+    verifyNever(() => cubit.seekBackward());
+    verifyNever(() => cubit.seekForward());
+    verifyNever(() => cubit.toggleFullscreen());
+
+    await pumpPage(tester, const PlayerState(navigation: navigation));
+
+    expect(button, findsNothing);
+
+    when(() => cubit.target).thenReturn(const MovieTarget(1));
+    await pumpPage(tester, readyState.copyWith(navigation: navigation));
+
+    expect(button, findsNothing);
+  });
+
+  testWidgets('TC212: the picker shows loading, failure with retry and empty '
+      'states, a tap outside only dismisses it', (tester) async {
+    Future<void> pumpPicker(EpisodePickerState state) {
+      whenListen(
+        picker,
+        const Stream<EpisodePickerState>.empty(),
+        initialState: state,
+      );
+      return pumpPage(tester, playingState);
+    }
+
+    await pumpPicker(const EpisodePickerState(isOpen: true));
+
+    expect(find.byKey(const Key('episode_picker_loading')), findsOneWidget);
+
+    await pumpPicker(
+      const EpisodePickerState(
+        isOpen: true,
+        status: EpisodePickerStatus.failure,
+        failure: TitleNetworkFailure(),
+      ),
+    );
+
+    expect(find.text(AppStrings.offlineMessage), findsOneWidget);
+
+    await tester.tap(find.text(AppStrings.retry));
+
+    verify(() => picker.retry()).called(1);
+
+    await pumpPicker(
+      const EpisodePickerState(
+        isOpen: true,
+        status: EpisodePickerStatus.success,
+      ),
+    );
+
+    expect(find.text(TitleStrings.noEpisodes), findsOneWidget);
+
+    for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
+      await tester.tapAt(besideCenterControls(tester), kind: kind);
+      await tester.pump(kDoubleTapTimeout);
+
+      verify(() => picker.dismiss()).called(1);
+      expect(controlsShown(tester), isTrue);
+    }
+    verifyNever(() => cubit.togglePlay());
   });
 
   testWidgets('TC14: hiding the page saves the progress once', (tester) async {
