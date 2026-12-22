@@ -442,4 +442,79 @@ void main() {
       finish(async, cubit);
     });
   });
+
+  test('TC194: a failed finished save is retried on the next tick, not on '
+      'every snapshot', () {
+    fakeAsync((async) {
+      final cubit = loaded(async);
+      progress.saveError = Exception('offline');
+      push(async, at(540));
+      push(async, at(541));
+      push(async, at(542));
+
+      expect(progress.saves, [saved(540, markFinished: true)]);
+
+      progress.saveError = null;
+      async.elapse(tick);
+
+      expect(progress.completed, [saved(542, markFinished: true)]);
+
+      async.elapse(tick);
+
+      expect(progress.completed.last, saved(542));
+      finish(async, cubit);
+    });
+  });
+
+  test('TC195: close tears the player down without waiting for a slow '
+      'save', () async {
+    final cubit = build();
+    await cubit.load();
+    engine.snapshotController.add(at(60));
+    await pumpEventQueue();
+    fullscreen.isFullscreen = true;
+    final gate = Completer<void>();
+    progress.saveGate = gate.future;
+
+    final closing = cubit.close();
+    await pumpEventQueue();
+
+    expect(progress.saves, [saved(60)]);
+    expect(fullscreen.exitCalls, 1);
+    expect(engine.disposeCalls, 1);
+    expect(progress.completed, isEmpty);
+
+    gate.complete();
+    await closing;
+
+    expect(progress.completed, [saved(60)]);
+  });
+
+  test('TC196: retry before the first frame keeps the ?t= start, another '
+      'episode does not inherit it', () {
+    fakeAsync((async) {
+      final cubit = build();
+      sources.failure = const PlayerPlaybackFailure();
+      unawaited(cubit.load(startAt: const Duration(minutes: 1)));
+      async.flushMicrotasks();
+      expect(cubit.state.status, isA<PlayerFailed>());
+
+      sources.failure = null;
+      unawaited(cubit.load());
+      async.flushMicrotasks();
+      push(async, at(0));
+
+      expect(engine.seeks, [const Duration(minutes: 1)]);
+
+      engine.failureController.add(const PlayerPlaybackFailure());
+      async.flushMicrotasks();
+      unawaited(cubit.open(const EpisodeTarget(8)));
+      async.flushMicrotasks();
+      push(async, const PlaybackSnapshot());
+      push(async, at(0));
+
+      expect(engine.seeks, hasLength(1));
+      finish(async, cubit);
+    });
+  });
 }

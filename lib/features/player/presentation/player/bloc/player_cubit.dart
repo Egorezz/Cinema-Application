@@ -53,9 +53,11 @@ class PlayerCubit extends Cubit<PlayerState> {
   int _loadGeneration = 0;
   Future<void> _pendingSave = Future<void>.value();
   Duration _lastPosition = Duration.zero;
+  bool _finishAttempted = false;
   bool _finishSent = false;
   bool _loadedFinished = false;
   bool _tracksTarget = false;
+  Duration? _requestedStart;
   Duration? _pendingStart;
   bool _durationReset = false;
 
@@ -76,18 +78,21 @@ class PlayerCubit extends Cubit<PlayerState> {
     _tracksTarget = false;
     _target = target;
     _lastPosition = Duration.zero;
+    _requestedStart = null;
+    _finishAttempted = false;
     _finishSent = false;
     _loadedFinished = false;
     await load(startAt: startAt);
   }
 
   Future<void> load({Duration? startAt}) async {
-    final retryFrom = state.status is PlayerFailed
+    final hasFailed = state.status is PlayerFailed;
+    final isRetry = hasFailed && _lastPosition > Duration.zero;
+    final start = isRetry
         ? _lastPosition
-        : Duration.zero;
-    final isRetry = retryFrom > Duration.zero;
-    final start = isRetry ? retryFrom : startAt;
+        : startAt ?? (hasFailed ? _requestedStart : null);
     final hasStart = start != null && start > Duration.zero;
+    _requestedStart = hasStart ? start : null;
     _pendingStart = hasStart ? start : null;
     _durationReset = state.playback.duration == Duration.zero;
     final generation = ++_loadGeneration;
@@ -229,7 +234,7 @@ class PlayerCubit extends Cubit<PlayerState> {
       _queueSave();
       return;
     }
-    if (_shouldMarkFinished()) _queueSave();
+    if (!_finishAttempted && _shouldMarkFinished()) _queueSave();
   }
 
   void _onTick() {
@@ -253,7 +258,10 @@ class PlayerCubit extends Cubit<PlayerState> {
     if (!_tracksTarget || durationSec <= 0 || positionSec <= 0) return;
     if (state.resumeOffer != null) return;
     final markFinished = _shouldMarkFinished();
-    if (markFinished) _finishSent = true;
+    if (markFinished) {
+      _finishAttempted = true;
+      _finishSent = true;
+    }
     final target = _target;
     _pendingSave = _pendingSave.then(
       (_) => _sendProgress(
@@ -279,6 +287,7 @@ class PlayerCubit extends Cubit<PlayerState> {
         markFinished: markFinished,
       );
     } on Object catch (error, stackTrace) {
+      if (markFinished && target == _target) _finishSent = false;
       log(
         'watch progress save failed',
         name: 'player',
@@ -338,13 +347,15 @@ class PlayerCubit extends Cubit<PlayerState> {
   @override
   Future<void> close() async {
     _ticker.cancel();
-    await saveProgress();
+    _loadGeneration++;
+    _queueSave();
     if (_fullscreen.isFullscreen) await _fullscreen.exit();
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }
     await _engine.dispose();
     await _fullscreen.dispose();
+    await _pendingSave;
     await super.close();
   }
 }
