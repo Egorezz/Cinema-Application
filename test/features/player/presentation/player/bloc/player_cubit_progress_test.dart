@@ -12,9 +12,11 @@ import 'package:cinema_app/features/player/domain/usecases/get_watch_progress.da
 import 'package:cinema_app/features/player/domain/usecases/save_watch_progress.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_state.dart';
+import 'package:cinema_app/features/title/domain/usecases/get_episode_season.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../../helpers/fake_episodes_repository.dart';
 import '../../../../../helpers/fake_player.dart';
 
 void main() {
@@ -44,7 +46,10 @@ void main() {
   PlayerCubit build([PlayerTarget target = episode]) => PlayerCubit(
     target: target,
     getVideoSources: GetVideoSources(repository: sources),
-    getEpisodeNavigation: GetEpisodeNavigation(repository: navigation),
+    getEpisodeNavigation: GetEpisodeNavigation(
+      repository: navigation,
+      getEpisodeSeason: GetEpisodeSeason(repository: FakeEpisodesRepository()),
+    ),
     getWatchProgress: GetWatchProgress(repository: progress),
     saveWatchProgress: SaveWatchProgress(repository: progress),
     engine: engine,

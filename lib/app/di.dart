@@ -67,6 +67,7 @@ import 'package:cinema_app/features/title/domain/repositories/episodes_repositor
 import 'package:cinema_app/features/title/domain/repositories/title_details_repository.dart';
 import 'package:cinema_app/features/title/domain/repositories/watch_target_repository.dart';
 import 'package:cinema_app/features/title/domain/services/link_share_service.dart';
+import 'package:cinema_app/features/title/domain/usecases/get_episode_season.dart';
 import 'package:cinema_app/features/title/domain/usecases/get_season_episodes.dart';
 import 'package:cinema_app/features/title/domain/usecases/get_title_details.dart';
 import 'package:cinema_app/features/title/domain/usecases/get_watch_target.dart';
@@ -302,6 +303,9 @@ class AppDependencies {
       ..registerLazySingleton(
         () => GetSeasonEpisodes(repository: _locator<EpisodesRepository>()),
       )
+      ..registerLazySingleton(
+        () => GetEpisodeSeason(repository: _locator<EpisodesRepository>()),
+      )
       ..registerFactoryParam<EpisodesCubit, int, int>(
         (titleId, seasonNumber) => EpisodesCubit(
           titleId: titleId,
@@ -335,6 +339,7 @@ class AppDependencies {
       ..registerLazySingleton(
         () => GetEpisodeNavigation(
           repository: _locator<EpisodeNavigationRepository>(),
+          getEpisodeSeason: _locator<GetEpisodeSeason>(),
         ),
       )
       ..registerLazySingleton(
