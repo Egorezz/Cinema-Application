@@ -40,27 +40,30 @@ class AccountMenuItem extends StatelessWidget {
         AppColors.onHeaderDanger,
       ),
     };
-    return InkWell(
-      hoverColor: AppColors.headerMenuHover,
-      onTap: _onTap,
-      child: SizedBox(
-        height: _height,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m),
-          child: Row(
-            children: [
-              Icon(_icon, size: _iconSize, color: iconColor),
-              const SizedBox(width: AppSpacing.s + AppSpacing.xs),
-              Expanded(
-                child: Text(
-                  _label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.accountMenuLabel
-                      ?.copyWith(color: textColor),
+    return Semantics(
+      button: true,
+      child: InkWell(
+        hoverColor: AppColors.headerMenuHover,
+        onTap: _onTap,
+        child: SizedBox(
+          height: _height,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.m),
+            child: Row(
+              children: [
+                Icon(_icon, size: _iconSize, color: iconColor),
+                const SizedBox(width: AppSpacing.s + AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    _label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.accountMenuLabel
+                        ?.copyWith(color: textColor),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

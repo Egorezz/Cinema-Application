@@ -10,18 +10,22 @@ class AccountMenuContent extends StatelessWidget {
   const AccountMenuContent({
     required this._onOpen,
     required this._onSignOut,
+    required this._returnTo,
     super.key,
   });
 
   final ValueChanged<String> _onOpen;
   final VoidCallback _onSignOut;
+  final String _returnTo;
 
   @override
   Widget build(BuildContext context) {
     final user = context.select<AuthCubit, AuthUser?>(
       (cubit) => cubit.state.user,
     );
-    if (user == null) return GuestAccountMenu(onOpen: _onOpen);
+    if (user == null) {
+      return GuestAccountMenu(onOpen: _onOpen, returnTo: _returnTo);
+    }
     return AccountMenu(
       email: user.email,
       initial: user.initial,

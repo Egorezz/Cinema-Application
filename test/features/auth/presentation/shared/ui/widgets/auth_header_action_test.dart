@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:cinema_app/app/app.dart';
 import 'package:cinema_app/core/l10n/auth_strings.dart';
+import 'package:cinema_app/core/router/app_routes.dart';
+import 'package:cinema_app/core/router/return_path.dart';
 import 'package:cinema_app/features/auth/domain/entities/auth_user.dart';
 import 'package:cinema_app/features/auth/domain/failures/auth_failure.dart';
 import 'package:cinema_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -34,6 +37,7 @@ void main() {
   Future<void> pumpHome(
     WidgetTester tester, {
     Size size = const Size(1024, 900),
+    String location = AppRoutes.home,
   }) async {
     tester.view
       ..physicalSize = size
@@ -43,6 +47,7 @@ void main() {
       CinemaApp(
         key: UniqueKey(),
         locator: await FakeAppLocator(authRepository: repository).create(),
+        initialLocation: location,
       ),
     );
     await tester.pumpAndSettle();
@@ -223,5 +228,22 @@ void main() {
     }
     expect(account, findsOneWidget);
     verify(() => repository.signOut()).called(2);
+  });
+
+  testWidgets('TC207: the guest card login keeps the current page as from', (
+    tester,
+  ) async {
+    const page = '/titles?type=movie';
+    await pumpHome(tester, location: page);
+
+    await tester.tap(account);
+    await tester.pumpAndSettle();
+    await tester.tap(login);
+    await tester.pumpAndSettle();
+
+    final router = GoRouter.of(
+      tester.element(find.byKey(const Key('login_page'))),
+    );
+    expect(router.state.uri.toString(), AppRoutes.login.withReturnTo(page));
   });
 }

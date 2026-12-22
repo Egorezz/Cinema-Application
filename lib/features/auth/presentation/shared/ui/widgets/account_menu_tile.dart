@@ -24,28 +24,31 @@ class AccountMenuTile extends StatelessWidget {
       side: BorderSide(color: AppColors.headerMenuBorder),
       borderRadius: BorderRadius.all(Radius.circular(AppSpacing.radiusM)),
     );
-    return Material(
-      color: AppColors.headerMenuRaised,
-      shape: shape,
-      child: InkWell(
-        customBorder: shape,
-        hoverColor: AppColors.headerMenuHover,
-        onTap: _onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(_padding),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(_icon, size: _iconSize, color: AppColors.onHeaderAccent),
-              const SizedBox(height: AppSpacing.s),
-              Text(
-                _label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.accountMenuLabel
-                    ?.copyWith(color: AppColors.onHeader),
-              ),
-            ],
+    return Semantics(
+      button: true,
+      child: Material(
+        color: AppColors.headerMenuRaised,
+        shape: shape,
+        child: InkWell(
+          customBorder: shape,
+          hoverColor: AppColors.headerMenuHover,
+          onTap: _onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(_padding),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(_icon, size: _iconSize, color: AppColors.onHeaderAccent),
+                const SizedBox(height: AppSpacing.s),
+                Text(
+                  _label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.accountMenuLabel
+                      ?.copyWith(color: AppColors.onHeader),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -1,6 +1,7 @@
 import 'package:cinema_app/core/l10n/auth_strings.dart';
 import 'package:cinema_app/core/l10n/strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
+import 'package:cinema_app/core/router/return_path.dart';
 import 'package:cinema_app/core/ui/theme/app_colors.dart';
 import 'package:cinema_app/core/ui/theme/app_spacing.dart';
 import 'package:cinema_app/core/ui/widgets/widgets.dart';
@@ -10,9 +11,14 @@ import 'package:cinema_app/features/auth/presentation/shared/ui/widgets/account_
 import 'package:material_ui/material_ui.dart';
 
 class GuestAccountMenu extends StatelessWidget {
-  const GuestAccountMenu({required this._onOpen, super.key});
+  const GuestAccountMenu({
+    required this._onOpen,
+    required this._returnTo,
+    super.key,
+  });
 
   final ValueChanged<String> _onOpen;
+  final String _returnTo;
 
   static const double _avatarSize = 48;
   static const double _buttonHeight = 40;
@@ -81,7 +87,8 @@ class GuestAccountMenu extends StatelessWidget {
                   child: AppButton.primary(
                     key: const Key('account_login'),
                     label: AuthStrings.loginButton,
-                    onPressed: () => _onOpen(AppRoutes.login),
+                    onPressed: () =>
+                        _onOpen(AppRoutes.login.withReturnTo(_returnTo)),
                     expand: true,
                   ),
                 ),
@@ -90,7 +97,8 @@ class GuestAccountMenu extends StatelessWidget {
                   child: AccountMenuSecondaryButton(
                     key: const Key('account_register'),
                     label: AuthStrings.registerShort,
-                    onPressed: () => _onOpen(AppRoutes.register),
+                    onPressed: () =>
+                        _onOpen(AppRoutes.register.withReturnTo(_returnTo)),
                   ),
                 ),
               ],

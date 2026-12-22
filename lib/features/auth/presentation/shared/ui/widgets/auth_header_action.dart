@@ -81,7 +81,7 @@ class _AuthHeaderActionState extends State<AuthHeaderAction> {
     unawaited(_signOut());
   }
 
-  void _openSheet() {
+  void _openSheet(String returnTo) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -93,6 +93,7 @@ class _AuthHeaderActionState extends State<AuthHeaderAction> {
             child: AccountMenuContent(
               onOpen: (location) => _openFrom(close, location),
               onSignOut: () => _signOutFrom(close),
+              returnTo: returnTo,
             ),
           ),
         );
@@ -106,10 +107,11 @@ class _AuthHeaderActionState extends State<AuthHeaderAction> {
       (cubit) => cubit.state.user,
     );
     final isMobile = context.screenSize == ScreenSize.mobile;
+    final returnTo = GoRouterState.of(context).uri.toString();
     final avatar = IconButton(
       key: const Key('header_account'),
       tooltip: AuthStrings.accountMenu,
-      onPressed: isMobile ? _openSheet : _toggleMenu,
+      onPressed: isMobile ? () => _openSheet(returnTo) : _toggleMenu,
       icon: user == null
           ? Container(
               width: _avatarRadius * 2,
@@ -158,6 +160,7 @@ class _AuthHeaderActionState extends State<AuthHeaderAction> {
                   onOpen: (location) =>
                       _openFrom(_menuController.close, location),
                   onSignOut: () => _signOutFrom(_menuController.close),
+                  returnTo: returnTo,
                 ),
               ),
             ],
