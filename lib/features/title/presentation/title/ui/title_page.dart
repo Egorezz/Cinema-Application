@@ -66,10 +66,11 @@ class TitlePage extends StatelessWidget {
       listener: _showShareResult,
       child: Scaffold(
         key: const Key('title_page'),
+        bottomNavigationBar: const AppBottomNav(),
         body: BlocBuilder<TitleCubit, TitleState>(
           builder: (context, state) => CustomScrollView(
             slivers: [
-              AppSliverHeader(actions: _headerActions),
+              AppSliverHeader(showSections: true, actions: _headerActions),
               switch (state.status) {
                 TitleStatus.loading => const SliverToBoxAdapter(
                   child: TitleHeaderSkeleton(key: Key('title_header_skeleton')),

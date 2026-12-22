@@ -116,7 +116,14 @@ void main() {
     ]) {
       await pumpPage(tester, success(2, hasMore: false), type: type);
 
-      expect(find.text(heading), findsOneWidget, reason: '$type');
+      expect(
+        find.descendant(
+          of: find.byType(ContentContainer),
+          matching: find.text(heading),
+        ),
+        findsOneWidget,
+        reason: '$type',
+      );
     }
   });
 
