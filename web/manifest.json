@@ -3,10 +3,9 @@
     "short_name": "Дубль",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
+    "background_color": "#121214",
+    "theme_color": "#121214",
     "description": "Онлайн-кинотеатр: фильмы и сериалы",
-    "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
         {
