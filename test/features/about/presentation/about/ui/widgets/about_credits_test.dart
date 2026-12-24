@@ -1,12 +1,14 @@
 import 'package:cinema_app/core/l10n/about_strings.dart';
 import 'package:cinema_app/core/ui/theme/app_theme.dart';
 import 'package:cinema_app/features/about/presentation/about/ui/widgets/about_credits.dart';
+import 'package:cinema_app/features/about/presentation/about/ui/widgets/about_credits_list.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
   const surface = Size(800, 800);
-  final firstRole = find.text(AboutStrings.credits.first.role);
+  final firstRole = find.text(AboutCreditsList.credits.first.role);
 
   Future<void> pumpCredits(
     WidgetTester tester, {
@@ -60,7 +62,7 @@ void main() {
   ) async {
     await pumpCredits(tester);
     final blockBottom = tester.getBottomLeft(find.byType(AboutCredits)).dy;
-    final lastName = find.text(AboutStrings.credits.last.names.last);
+    final lastName = find.text(AboutCreditsList.credits.last.names.last);
     final distanceToRollOut = tester.getBottomLeft(lastName).dy;
 
     await tester.pump(
@@ -93,13 +95,52 @@ void main() {
     expect(firstRoleTop(tester), moreOrLessEquals(paused - 70, epsilon: 1));
   });
 
+  testWidgets('TC14: the keyboard pauses and resumes the credits', (
+    tester,
+  ) async {
+    await pumpCredits(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    final paused = firstRoleTop(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(firstRoleTop(tester), paused);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(firstRoleTop(tester), moreOrLessEquals(paused - 70, epsilon: 1));
+  });
+
+  testWidgets('TC15: a screen reader gets a named button for the pause', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpCredits(tester);
+
+    final button = find.semantics.byLabel(AboutStrings.pauseCredits);
+    expect(button, findsOne);
+    expect(
+      button.evaluate().single,
+      isSemantics(isButton: true, isFocusable: true, hasTapAction: true),
+    );
+
+    tester.semantics.tap(button);
+    await tester.pump();
+
+    expect(find.semantics.byLabel(AboutStrings.resumeCredits), findsOne);
+    semantics.dispose();
+  });
+
   testWidgets('TC8: with animations disabled the credits are static', (
     tester,
   ) async {
     await pumpCredits(tester, disableAnimations: true);
 
     final block = tester.getRect(find.byType(AboutCredits));
-    for (final credit in AboutStrings.credits) {
+    for (final credit in AboutCreditsList.credits) {
       final role = tester.getRect(find.text(credit.role));
       expect(role.top, greaterThanOrEqualTo(block.top), reason: credit.role);
       expect(role.bottom, lessThanOrEqualTo(block.bottom), reason: credit.role);

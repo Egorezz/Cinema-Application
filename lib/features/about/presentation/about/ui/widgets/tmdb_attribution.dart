@@ -7,7 +7,7 @@ class TmdbAttribution extends StatelessWidget {
   const TmdbAttribution({super.key});
 
   static const logoAsset = 'assets/images/tmdb_logo.png';
-  static const double _logoHeight = 12;
+  static const double _logoHeight = 16;
   static const double _noticeSize = 13;
   static const double _runGap = 10;
 

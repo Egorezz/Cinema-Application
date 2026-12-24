@@ -1,8 +1,10 @@
 import 'package:cinema_app/app/app.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
+import 'package:cinema_app/core/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/about/presentation/about/ui/widgets/about_credits.dart';
 import 'package:cinema_app/features/about/presentation/about/ui/widgets/about_poster_wall.dart';
 import 'package:cinema_app/features/about/presentation/about/ui/widgets/tmdb_attribution.dart';
+import 'package:cinema_app/features/auth/presentation/shared/ui/widgets/auth_header_action.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -84,6 +86,15 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Перейти в каталог'), findsOneWidget);
+  });
+
+  testWidgets('TC16: the header has search and the account menu', (
+    tester,
+  ) async {
+    await pumpAbout(tester);
+
+    expect(find.byType(SearchHeaderAction), findsOneWidget);
+    expect(find.byType(AuthHeaderAction), findsOneWidget);
   });
 
   testWidgets('TC4: the catalog button opens the titles page', (tester) async {

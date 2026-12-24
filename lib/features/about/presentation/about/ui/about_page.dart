@@ -4,19 +4,21 @@ import 'package:cinema_app/features/about/presentation/about/ui/widgets/widgets.
 import 'package:material_ui/material_ui.dart';
 
 class AboutPage extends StatelessWidget {
-  const AboutPage({super.key});
+  const AboutPage({super.key, this._headerActions = const []});
+
+  final List<Widget> _headerActions;
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      key: Key('about_page'),
+    return Scaffold(
+      key: const Key('about_page'),
       backgroundColor: AppColors.header,
       body: CustomScrollView(
         slivers: [
-          AppSliverHeader(),
-          SliverToBoxAdapter(child: AboutHero()),
-          SliverToBoxAdapter(child: AboutCredits()),
-          SliverToBoxAdapter(child: TmdbAttribution()),
+          AppSliverHeader(actions: _headerActions),
+          const SliverToBoxAdapter(child: AboutHero()),
+          const SliverToBoxAdapter(child: AboutCredits()),
+          const SliverToBoxAdapter(child: TmdbAttribution()),
         ],
       ),
     );

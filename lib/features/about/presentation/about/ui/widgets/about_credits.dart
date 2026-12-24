@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:cinema_app/core/l10n/about_strings.dart';
 import 'package:cinema_app/core/ui/theme/app_colors.dart';
 import 'package:cinema_app/features/about/presentation/about/ui/credits_roll_delegate.dart';
 import 'package:cinema_app/features/about/presentation/about/ui/widgets/about_credits_list.dart';
@@ -22,6 +23,7 @@ class _AboutCreditsState extends State<AboutCredits>
   static const double _extraHeight = 40;
   static const double _fadeHeight = 110;
   static const double _staticPadding = 80;
+  static const double _focusBorderWidth = 2;
 
   final ValueNotifier<double> _distance = ValueNotifier(0);
   late final Ticker _ticker;
@@ -32,6 +34,17 @@ class _AboutCreditsState extends State<AboutCredits>
   Duration _lastElapsed = Duration.zero;
   bool _isPaused = false;
   bool _isStatic = false;
+  bool _isFocusShown = false;
+  double _height = _minHeight;
+
+  late final Map<Type, Action<Intent>> _actions = {
+    ActivateIntent: CallbackAction<ActivateIntent>(
+      onInvoke: (_) => _togglePause(),
+    ),
+    ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+      onInvoke: (_) => _togglePause(),
+    ),
+  };
 
   bool get _isVisibleEnough {
     final position = _position;
@@ -56,7 +69,10 @@ class _AboutCreditsState extends State<AboutCredits>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    MediaQuery.sizeOf(context);
+    _height = math.max(
+      _minHeight,
+      MediaQuery.sizeOf(context).height + _extraHeight,
+    );
     _isStatic = MediaQuery.disableAnimationsOf(context);
     final position = Scrollable.of(context).position;
     if (position != _position) {
@@ -94,7 +110,7 @@ class _AboutCreditsState extends State<AboutCredits>
   }
 
   void _togglePause() {
-    _isPaused = !_isPaused;
+    setState(() => _isPaused = !_isPaused);
     _syncTicker();
   }
 
@@ -110,39 +126,61 @@ class _AboutCreditsState extends State<AboutCredits>
       );
     }
 
-    final height = math.max(
-      _minHeight,
-      MediaQuery.sizeOf(context).height + _extraHeight,
-    );
-    final fadeStop = _fadeHeight / height;
+    final fadeStop = _fadeHeight / _height;
     final transparent = AppColors.header.withValues(alpha: 0);
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _togglePause,
-        child: RepaintBoundary(
-          child: Container(
-            height: height,
-            color: AppColors.header,
-            foregroundDecoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  AppColors.header,
-                  transparent,
-                  transparent,
-                  AppColors.header,
-                ],
-                stops: [0, fadeStop, 1 - fadeStop, 1],
-              ),
+    return Semantics(
+      container: true,
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        actions: _actions,
+        onShowFocusHighlight: (isShown) =>
+            setState(() => _isFocusShown = isShown),
+        child: Semantics(
+          button: true,
+          label: _isPaused
+              ? AboutStrings.resumeCredits
+              : AboutStrings.pauseCredits,
+          onTap: _togglePause,
+          explicitChildNodes: true,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              border: _isFocusShown
+                  ? Border.all(
+                      color: AppColors.onHeader,
+                      width: _focusBorderWidth,
+                    )
+                  : null,
             ),
-            child: ClipRect(
-              child: CustomSingleChildLayout(
-                delegate: _delegate,
-                child: const RepaintBoundary(child: AboutCreditsList()),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: _togglePause,
+              child: RepaintBoundary(
+                child: Container(
+                  height: _height,
+                  color: AppColors.header,
+                  foregroundDecoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        AppColors.header,
+                        transparent,
+                        transparent,
+                        AppColors.header,
+                      ],
+                      stops: [0, fadeStop, 1 - fadeStop, 1],
+                    ),
+                  ),
+                  child: ClipRect(
+                    child: CustomSingleChildLayout(
+                      delegate: _delegate,
+                      child: const RepaintBoundary(child: AboutCreditsList()),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
