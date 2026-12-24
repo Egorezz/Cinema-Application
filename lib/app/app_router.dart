@@ -146,7 +146,9 @@ class AppRouter {
         ),
         GoRoute(
           path: AppRoutes.about,
-          builder: (context, state) => const AboutPage(),
+          builder: (context, state) => const AboutPage(
+            headerActions: [SearchHeaderAction(), AuthHeaderAction()],
+          ),
         ),
         GoRoute(
           path: AppRoutes.login,
