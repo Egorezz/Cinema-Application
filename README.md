@@ -122,6 +122,29 @@ The resolution column is the hls.js quality level that was playing when the chec
 
 All hosts are third-party demo servers outside our control. If one stops sending CORS headers or removes a file, upload that stream to a public Supabase Storage bucket `videos` (new migration) and ask the `seed.sql` owner to replace the URL. `video_sources.url` accepts only `https://`.
 
+## About page posters
+
+The poster wall on `/about` uses 16 film posters of 1921–1929 from Wikimedia Commons, all marked public domain there. They are bundled in `assets/images/posters/` at 330 px wide.
+
+| File | Commons file |
+| --- | --- |
+| `the_cheat.jpg` | The Cheat LCCN2010649713-restored.jpg |
+| `with_wings_outspread.jpg` | With Wings Outspread-restored.jpg |
+| `mighty_lak_a_rose.jpg` | Mighty Lak a Rose - 1923 movieposter-restored.jpg |
+| `wings.jpg` | Wings poster.jpg |
+| `alraune.jpg` | Alraune poster (Eric Rohman, 1928).jpg |
+| `the_kid.jpg` | The Kid (1921) poster.jpg |
+| `the_finishing_touch.jpg` | L&H The Finishing Touch 1928.jpg |
+| `the_trespasser.jpg` | Trespasser Poster.jpg |
+| `son_of_the_golden_west.jpg` | Son of the Golden West.jpg |
+| `wine_of_youth.jpg` | Wine of Youth.jpg |
+| `brawn_of_the_north.jpg` | BRAWN OF THE NORTH poster.jpg |
+| `mans_law_and_gods.jpg` | Man's Law and God's 1922 film poster.jpg |
+| `the_thirteenth_chair.jpg` | The Thirteenth Chair FilmPoster.jpeg |
+| `alibi.jpg` | Alibiposter.jpg |
+| `a_sailor_made_man.jpg` | Asailormademan-1921-movieposter.jpg |
+| `the_bond_boy.jpg` | Bondboy poster.jpg |
+
 ## Environments
 
 Config is baked in at compile time via `--dart-define-from-file` and read only in `lib/core/config/` (`EnvConfig`). Keys: `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
