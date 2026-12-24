@@ -145,6 +145,16 @@ The poster wall on `/about` uses 16 film posters of 1921–1929 from Wikimedia C
 | `a_sailor_made_man.jpg` | Asailormademan-1921-movieposter.jpg |
 | `the_bond_boy.jpg` | Bondboy poster.jpg |
 
+## App icon
+
+| SVG source in `design/icon/` | PNG files in `web/` | Size, px |
+| --- | --- | --- |
+| `icon.svg` | `icons/Icon-192.png`, `icons/Icon-512.png` | 192, 512 |
+| `icon-full-bleed.svg` | `icons/Icon-maskable-192.png`, `icons/Icon-maskable-512.png`, `icons/apple-touch-icon.png` | 192, 512, 180 |
+| `favicon.svg` | `favicon.png` | 48 |
+
+The PNG files are rendered from the SVG sources in Chrome and must be rendered again when a source changes; `design/` is not shipped with the app.
+
 ## Environments
 
 Config is baked in at compile time via `--dart-define-from-file` and read only in `lib/core/config/` (`EnvConfig`). Keys: `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
