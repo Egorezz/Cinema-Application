@@ -153,7 +153,7 @@ The poster wall on `/about` uses 16 film posters of 1921–1929 from Wikimedia C
 | `icon-full-bleed.svg` | `icons/Icon-maskable-192.png`, `icons/Icon-maskable-512.png`, `icons/apple-touch-icon.png` | 192, 512, 180 |
 | `favicon.svg` | `favicon.png` | 48 |
 
-The PNG files are rendered from the SVG sources in Chrome and must be rendered again when a source changes; `design/` is not shipped with the app.
+The PNG files are rendered from the SVG sources in Chrome and must be rendered again when a source changes. The files in `web/icons/` are then reduced to a 256-color palette (for example with `pngquant`), which makes them about 4–5 times smaller; `design/` is not shipped with the app.
 
 ## Environments
 
