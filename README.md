@@ -165,7 +165,7 @@ Config is baked in at compile time via `--dart-define-from-file` and read only i
 | prod | `env/prod.json` | Supabase Cloud |
 
 - `env/dev.json` and `env/prod.json` are gitignored; only `env/example.json` (placeholders) is tracked. Copy `env/example.json` to `env/dev.json` / `env/prod.json` and fill the values.
-- Values come from `npx supabase status -o env` (local, see [Local backend](#local-backend-supabase)) and Supabase dashboard → Project Settings → API (prod).
+- Values come from `npx supabase status -o env` (local, see [Local backend](#local-backend-supabase)) and Supabase dashboard → **Connect** button or Project Settings → API Keys (prod).
 - Fill `env/prod.json` as described in [Production deploy](#production-deploy-supabase-cloud), step 6.
 - Only the public anon key goes here. Service role, TMDB and VAPID private keys never.
 - Running without defines does not crash; in debug mode a warning names the missing keys.
@@ -270,9 +270,9 @@ npx supabase migration new <name>  # new migration
    |---|---|---|
    | `TMDB_API_KEY` | `import-title` | TMDB **v3 API Key**, not the Read Access Token (it is sent as the `api_key` query parameter) |
 
-   `SUPABASE_URL` and `SUPABASE_ANON_KEY` are provided by Supabase; do not set them. Put the values in the gitignored `supabase/functions/.env` (the same file `functions serve` uses locally). It must contain only function secrets, because every line is uploaded and overwrites the prod secret of the same name. Before running the command, check that the file holds prod values only, for the secrets you are changing: on another machine it may hold dev values. Then:
+   `SUPABASE_URL` and `SUPABASE_ANON_KEY` are provided by Supabase; do not set them. Put the prod values in `supabase/functions/.env.prod.local`, a prod-only file (gitignored by `supabase/.gitignore`). `supabase/functions/.env` stays dev-only for `functions serve`; never upload it, because once VAPID keys exist, a dev key uploaded by mistake breaks every prod push subscription. The prod file must contain only function secrets: every line is uploaded and overwrites the prod secret of the same name. Then:
    ```bash
-   npx supabase secrets set --env-file supabase/functions/.env --remote
+   npx supabase secrets set --env-file supabase/functions/.env.prod.local --remote
    npx supabase secrets list --remote
    ```
    The list shows the names; values are never shown. A new function that reads a new secret adds its name to this table in the same PR.
@@ -298,11 +298,16 @@ npx supabase migration new <name>  # new migration
    ```
    Then apply what the PR changed, always in the order migrations → secrets → functions → web build, and tell the other developer:
    - migrations: step 3;
-   - a new or changed secret: step 4;
+   - a new or changed secret: step 4 (from `supabase/functions/.env.prod.local`, never the dev `.env`);
    - a changed function: step 5 for that function;
    - a change in `supabase/functions/_shared/`: step 5 for every function that imports it.
 
    If `db push` reports remote migrations missing locally or local ones out of order, stop and ask the other developer.
+
+   Keep migrations backward compatible. They ship before the web build, and PWA clients may run an old version for a while, so expand first (add columns or RPCs) and remove or rename the old parts only in a later release. Before a migration that deletes or rewrites data, dump the data to a file outside the repo (it holds user data; needs Docker running), or take a Dashboard backup if the plan provides one:
+   ```bash
+   npx supabase db dump --remote --data-only --file ../cinema-prod-data.sql
+   ```
 
    Prod applies migrations in timestamp order. Before opening a PR, merge `origin/main`; if it contains a migration with a later timestamp than one of yours that is not merged yet, rename yours to a fresh timestamp (create a new file with `npx supabase migration new <name>`, move the SQL, delete the old file) and run `npx supabase db reset` locally.
 9. **First admin (once).** Create the account on prod (Dashboard → Authentication → Add user, auto-confirm), then run in Dashboard → SQL editor:
@@ -318,7 +323,7 @@ npx supabase migration new <name>  # new migration
 - run `db push --include-seed`;
 - connect Supabase MCP to prod (it is configured for the local stack only);
 - change the schema in prod Studio;
-- put TMDB, service role or VAPID private keys into Flutter code, `env/*.json` or git (they live only in `supabase secrets`).
+- put TMDB, service role or VAPID private keys into Flutter code, `env/*.json` or git (they live only in `supabase secrets` and the gitignored local env files: `supabase/functions/.env` for dev, `supabase/functions/.env.prod.local` for prod).
 
 ## Lints
 
