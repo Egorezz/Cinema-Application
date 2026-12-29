@@ -59,5 +59,8 @@ supabase/functions/.env
 supabase/.temp/
 node_modules/
 
+# Firebase CLI deploy cache
+.firebase/
+
 # AI task specs (docs/specs/*.md) are working instructions for Claude agents, not project docs
 docs/specs/
