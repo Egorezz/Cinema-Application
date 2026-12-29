@@ -4,9 +4,9 @@ import 'package:cinema_app/core/ui/widgets/tmdb_image.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-Widget _app(Widget child) => MaterialApp(home: Scaffold(body: child));
-
 void main() {
+  Widget app(Widget child) => MaterialApp(home: Scaffold(body: child));
+
   testWidgets('TC4: backdrop on mobile requests w780, not original', (
     tester,
   ) async {
@@ -15,7 +15,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      _app(const TmdbImage(path: '/b.jpg', kind: TmdbImageKind.backdrop)),
+      app(const TmdbImage(path: '/b.jpg', kind: TmdbImageKind.backdrop)),
     );
 
     final image = tester.widget<Image>(find.byType(Image));
@@ -32,7 +32,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      _app(const TmdbImage(path: '/b.jpg', kind: TmdbImageKind.backdrop)),
+      app(const TmdbImage(path: '/b.jpg', kind: TmdbImageKind.backdrop)),
     );
     tester.view.physicalSize = const Size(1200, 800);
     await tester.pump();
@@ -43,14 +43,14 @@ void main() {
   });
 
   testWidgets('TC5: missing path shows the placeholder', (tester) async {
-    await tester.pumpWidget(_app(const TmdbImage(path: null)));
+    await tester.pumpWidget(app(const TmdbImage(path: null)));
 
     expect(find.byKey(const Key('poster_placeholder')), findsOneWidget);
     expect(find.byType(Image), findsNothing);
   });
 
   testWidgets('TC6: load error shows the placeholder', (tester) async {
-    await tester.pumpWidget(_app(const TmdbImage(path: '/x.jpg')));
+    await tester.pumpWidget(app(const TmdbImage(path: '/x.jpg')));
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pump();
     await tester.pump();
@@ -59,7 +59,7 @@ void main() {
   });
 
   testWidgets('TC8: skeleton shows before the first frame', (tester) async {
-    await tester.pumpWidget(_app(const TmdbImage(path: '/x.jpg')));
+    await tester.pumpWidget(app(const TmdbImage(path: '/x.jpg')));
 
     expect(find.byType(Skeleton), findsOneWidget);
     expect(find.byKey(const Key('poster_placeholder')), findsNothing);
