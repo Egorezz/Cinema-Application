@@ -45,13 +45,16 @@ insert into seed_sources values
   ('FLOWER', 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4', 'mp4', '720p');
 
 -- Movies
-insert into public.titles (tmdb_id, type, title, original_title, overview, year, rating, status, is_published) values
+insert into public.titles (tmdb_id, type, title, original_title, overview, poster_path, backdrop_path, year, rating, status, is_published) values
   (10378, 'movie', 'Большой кролик', 'Big Buck Bunny',
-   'Огромный добродушный кролик отвечает на выходки трёх грызунов-хулиганов.', 2008, 6.8, 'released', true),
+   'Огромный добродушный кролик отвечает на выходки трёх грызунов-хулиганов.',
+   '/9KIoVtXmCfDlcR3cVUUwPjjNLqe.jpg', '/xtdybjRRZ15mCrPOvEld305myys.jpg', 2008, 6.8, 'released', true),
   (45745, 'movie', 'Синтел', 'Sintel',
-   'Девушка отправляется на поиски своего дракона через опасные земли.', 2010, 7.4, 'released', true),
+   'Девушка отправляется на поиски своего дракона через опасные земли.',
+   '/l98Zns4oQe1BSvbF4hJ8oL6VSf0.jpg', '/msqeiEyIRpPAtrCeRGFNZQ9tkJL.jpg', 2010, 7.4, 'released', true),
   (133701, 'movie', 'Слёзы стали', 'Tears of Steel',
-   'Группа учёных и бойцов пытается спасти мир от роботов в Амстердаме будущего.', 2012, 6.5, 'released', true);
+   'Группа учёных и бойцов пытается спасти мир от роботов в Амстердаме будущего.',
+   '/8qy3jRmaHR7f8VZh3iXCqCWfFsH.jpg', '/fOy6SL5Zs2PFcNXwqEPIDPrLB1q.jpg', 2012, 6.5, 'released', true);
 insert into public.titles (type, title, overview, year, status, is_published) values
   ('movie', 'Черновик: тестовый поток', 'Неопубликованный черновик для проверки скрытия.', 2024, 'released', false);
 

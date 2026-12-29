@@ -1,5 +1,5 @@
 begin;
-select plan(20);
+select plan(21);
 
 -- Every check is scoped to the seed fixtures, so the suite stays green after local
 -- imports / edits. Seed titles: movies by tmdb_id, draft and series by title.
@@ -41,6 +41,15 @@ select is(
   (select count(*)::int from seed_titles where type = 'movie' and not is_published),
   1,
   'TC1: the seed draft movie is unpublished'
+);
+
+select is(
+  (select count(*)::int from seed_titles
+    where type = 'movie' and tmdb_id in (10378, 45745, 133701)
+      and poster_path   ~ '^/[A-Za-z0-9_-]+\.(jpg|png)$'
+      and backdrop_path ~ '^/[A-Za-z0-9_-]+\.(jpg|png)$'),
+  3,
+  'TC311: the 3 seed movies have real TMDB poster and backdrop paths'
 );
 
 -- TC2: each seed series = seasons 1..2 x 3 episodes, every episode has an active source
