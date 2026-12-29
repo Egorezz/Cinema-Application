@@ -165,8 +165,8 @@ Config is baked in at compile time via `--dart-define-from-file` and read only i
 | prod | `env/prod.json` | Supabase Cloud |
 
 - `env/dev.json` and `env/prod.json` are gitignored; only `env/example.json` (placeholders) is tracked. Copy `env/example.json` to `env/dev.json` / `env/prod.json` and fill the values.
-- Values come from `npx supabase status -o env` (local, see [Local backend](#local-backend-supabase)) and Supabase dashboard → Project Settings → API (prod, after card 0.4).
-- The placeholder `env/prod.json` builds but does not work — never deploy it before card 0.4 fills real values.
+- Values come from `npx supabase status -o env` (local, see [Local backend](#local-backend-supabase)) and Supabase dashboard → **Connect** button or Project Settings → API Keys (prod).
+- Fill `env/prod.json` as described in [Production deploy](#production-deploy-supabase-cloud), step 6.
 - Only the public anon key goes here. Service role, TMDB and VAPID private keys never.
 - Running without defines does not crash; in debug mode a warning names the missing keys.
 
@@ -230,7 +230,7 @@ npx supabase migration new <name>  # new migration
 
 - Login keeps browser autofill (save and fill passwords) and has the show-password toggle; toggling it on a focused field drops and restores focus to dodge a Flutter web autofill bug (the field locked up after repeated toggles). Register password fields opt out of autofill, so no strong-password generation.
 
-**Prod auth checklist (card 0.4):**
+**Prod auth checklist (card 0.6, needs the hosting domain):**
 - Set Site URL to the prod domain and Redirect URLs to `https://<domain>/**` (no localhost entries by default).
 - Paste the templates in Dashboard -> Auth -> Email Templates (subjects from `supabase/config.toml`, bodies from `supabase/templates/`). Do **not** run `npx supabase config push` with this file as is: it uploads the whole `[auth]` section and would reset prod Site URL and Redirect URLs to localhost.
 - Configure custom SMTP (the default Supabase SMTP is rate-limited and sends only to team members).
@@ -241,6 +241,89 @@ npx supabase migration new <name>  # new migration
 **Troubleshooting:**
 - `Cannot connect to the Docker daemon` / `docker ... not running` — start Docker Desktop.
 - `ports are not available` on 54321–54327 — another process or another Supabase project holds the port: `npx supabase stop --all`, or find the process with `netstat -ano | findstr :54321`. On Windows also check Hyper-V excluded ranges: `netsh int ipv4 show excludedportrange protocol=tcp`.
+
+## Production deploy (Supabase Cloud)
+
+**Where to run:** run `npx supabase login`, `npx supabase secrets set`, `npx supabase db push --remote`, `npx supabase functions deploy` and any command that prompts for a password in a separate terminal, never through an AI assistant's shell (e.g. `! ` in Claude Code), so tokens, keys and passwords never land in a chat transcript. Commands that change the cloud project ask for confirmation (the default is No): read what they list, then answer `y`. Do not skip the question with `--yes`. Never type secret values on the command line; the examples use env files. Run everything from the repo root after `npm ci`.
+
+1. **Create the project (once).** supabase.com → your organization → New project. Name it `cinema-app`, pick the region closest to users (for example Central EU, Frankfurt `eu-central-1`; the region cannot be changed later), generate a strong database password and store it in a password manager, never in git, env files or chat. Note the project ref (Project Settings → General). Then give the second developer access: the project owner invites them to the Supabase organization (Dashboard → Organization settings → Team → Invite), and they do step 2 on their machine; without the invite their `link` and `db push` fail.
+2. **Log in and link (once per machine).** In a separate terminal, `cd` into the repo root (the existing `cinema_app` folder; no new app or project is created locally). `login` opens the browser to create the access token.
+   ```bash
+   npx supabase login
+   npx supabase link {project-ref}
+   npx supabase projects list
+   ```
+   The project ref is the id in the project URL `https://{project-ref}.supabase.co`. You can also find it in Dashboard → Project Settings → General → Project ID, or in the REFERENCE ID column of `npx supabase projects list`. That list marks the linked project: check it is the right one, since an account may also hold old or paused projects. The link is stored in `supabase/.temp/` (gitignored). If the CLI asks for the database password (from step 1), answer the prompt or set `SUPABASE_DB_PASSWORD` in that terminal session only, never in a file.
+3. **Apply migrations.** Preview first:
+   ```bash
+   npx supabase db push --remote --dry-run
+   ```
+   Check that the "Would push these migrations" list matches the new files in `supabase/migrations/` and that no seed is listed. Then push and verify that every row has both LOCAL and REMOTE:
+   ```bash
+   npx supabase db push --remote
+   npx supabase migration list --remote
+   ```
+   Never pass `--include-seed` (`supabase/seed.sql` is dev data with known passwords). Never use `--include-all` or `migration repair` without agreeing with the other developer.
+4. **Set function secrets.** The functions read these secrets:
+
+   | Name | Used by | Value |
+   |---|---|---|
+   | `TMDB_API_KEY` | `import-title` | TMDB **v3 API Key**, not the Read Access Token (it is sent as the `api_key` query parameter) |
+
+   `SUPABASE_URL` and `SUPABASE_ANON_KEY` are provided by Supabase; do not set them. Put the prod values in `supabase/functions/.env.prod.local`, a prod-only file (gitignored by `supabase/.gitignore`). `supabase/functions/.env` stays dev-only for `functions serve`; never upload it, because once VAPID keys exist, a dev key uploaded by mistake breaks every prod push subscription. The prod file must contain only function secrets: every line is uploaded and overwrites the prod secret of the same name. Then:
+   ```bash
+   npx supabase secrets set --env-file supabase/functions/.env.prod.local --remote
+   npx supabase secrets list --remote
+   ```
+   The list shows the names; values are never shown. A new function that reads a new secret adds its name to this table in the same PR.
+5. **Deploy functions.** Pass `--no-verify-jwt` only for functions with `verify_jwt = false` in `supabase/config.toml` (today only `import-title`, which checks the caller itself); deploy other functions without it.
+   ```bash
+   npx supabase functions deploy import-title --no-verify-jwt --remote
+   npx supabase functions list --remote
+   ```
+   The list must show `import-title` as ACTIVE. Smoke check (on Windows PowerShell use `curl.exe`):
+   ```bash
+   curl -i -X POST https://{project-ref}.supabase.co/functions/v1/import-title
+   ```
+   Expected: `401` with body `{"error":{"code":"unauthorized"}}`. A `401` with a different body means JWT verification is still on.
+6. **Fill `env/prod.json`.** The file is `env/prod.json` in the repo root (gitignored; if it does not exist, copy `env/example.json`). Set `SUPABASE_URL` to `https://{project-ref}.supabase.co` and `SUPABASE_ANON_KEY` to the publishable key `sb_publishable_...`: Dashboard → your project → **Connect** button (top), or Project Settings → API Keys. The anon / public key `eyJ...` from the Legacy API keys tab also works. Never use the secret / service_role key. Build:
+   ```bash
+   flutter build web --release --dart-define-from-file=env/prod.json
+   ```
+7. **Auth settings.** Set them in the Dashboard, not from `config.toml`: see «Prod auth checklist» in [Local backend](#local-backend-supabase). Site URL and Redirect URLs need the hosting domain (card 0.6); until then prod email links point to the default Site URL.
+8. **Per-release routine.** After a merged PR that changes migrations, functions or function secrets, its author updates `main`:
+   ```bash
+   git switch main
+   git pull --ff-only
+   ```
+   Then apply what the PR changed, always in the order migrations → secrets → functions → web build, and tell the other developer:
+   - migrations: step 3;
+   - a new or changed secret: step 4 (from `supabase/functions/.env.prod.local`, never the dev `.env`);
+   - a changed function: step 5 for that function;
+   - a change in `supabase/functions/_shared/`: step 5 for every function that imports it.
+
+   If `db push` reports remote migrations missing locally or local ones out of order, stop and ask the other developer.
+
+   Keep migrations backward compatible. They ship before the web build, and PWA clients may run an old version for a while, so expand first (add columns or RPCs) and remove or rename the old parts only in a later release. Before a migration that deletes or rewrites data, dump the data to a file outside the repo (it holds user data; needs Docker running), or take a Dashboard backup if the plan provides one:
+   ```bash
+   npx supabase db dump --remote --data-only --file ../cinema-prod-data.sql
+   ```
+
+   Prod applies migrations in timestamp order. Before opening a PR, merge `origin/main`; if it contains a migration with a later timestamp than one of yours that is not merged yet, rename yours to a fresh timestamp (create a new file with `npx supabase migration new <name>`, move the SQL, delete the old file) and run `npx supabase db reset` locally.
+9. **First admin (once).** Create the account on prod (Dashboard → Authentication → Add user, auto-confirm), then run in Dashboard → SQL editor:
+   ```sql
+   update public.profiles set role = 'admin'
+   where id = (select id from auth.users where email = lower('{email}'))
+   returning id, role;
+   ```
+   The result must show one row with `role = admin`; zero rows means a typo in the email. This is a data change, not a schema change.
+
+**Never:**
+- run `npx supabase config push`: it resets prod auth to localhost;
+- run `db push --include-seed`;
+- connect Supabase MCP to prod (it is configured for the local stack only);
+- change the schema in prod Studio;
+- put TMDB, service role or VAPID private keys into Flutter code, `env/*.json` or git (they live only in `supabase secrets` and the gitignored local env files: `supabase/functions/.env` for dev, `supabase/functions/.env.prod.local` for prod).
 
 ## Lints
 
@@ -268,5 +351,6 @@ npx supabase db reset                                   # re-apply migrations + 
 - Never commit directly to `main`.
 - Each PR description lists the card, acceptance criteria and test cases (see `.github/pull_request_template.md`).
 - Every database change is a new migration; applied migrations are never edited.
+- Prod applies migrations in timestamp order: if `origin/main` has a migration newer than one of your unmerged ones, rename yours to a fresh timestamp before opening the PR (see [Production deploy](#production-deploy-supabase-cloud), step 8).
 - UI text is Russian and lives in `lib/core/l10n/`; code, comments and docs are English.
 - Secrets never go into the Flutter code or git; `env/*.json` is gitignored (only `env/example.json` is committed).
