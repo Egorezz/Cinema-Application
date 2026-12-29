@@ -122,7 +122,8 @@ insert into public.watch_progress (episode_id, position_sec, duration_sec, is_fi
     set position_sec = excluded.position_sec, duration_sec = excluded.duration_sec, is_finished = excluded.is_finished;
 reset role;
 alter table public.watch_progress disable trigger watch_progress_set_updated_at;
-update public.watch_progress set updated_at = now() - interval '1 day';
+update public.watch_progress set updated_at = now() - interval '1 day'
+  where user_id = '00000000-0000-0000-0000-0000000000a1';
 alter table public.watch_progress enable trigger watch_progress_set_updated_at;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
@@ -182,7 +183,8 @@ select throws_ok(
 );
 reset role;
 select is(
-  (select count(*)::int from public.watch_progress where position_sec <> 99),
+  (select count(*)::int from public.watch_progress
+    where user_id = '00000000-0000-0000-0000-0000000000a1' and position_sec <> 99),
   2,
   'TC7: user B update/delete left A rows untouched'
 );
@@ -370,13 +372,17 @@ insert into public.watch_progress (user_id, title_id, duration_sec)
   select '00000000-0000-0000-0000-0000000000a1', id, 100 from public.titles where tmdb_id = 900000502;
 delete from public.episodes where name = 'WP e1';
 select is(
-  (select count(*)::int from public.watch_progress where episode_id is not null),
+  (select count(*)::int from public.watch_progress
+    where user_id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1')
+      and episode_id is not null),
   0,
   'TC9: deleting an episode removes its progress'
 );
 delete from public.titles where tmdb_id = 900000502;
 select is(
-  (select count(*)::int from public.watch_progress where title_id is not null),
+  (select count(*)::int from public.watch_progress
+    where user_id in ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1')
+      and title_id is not null),
   0,
   'TC9: deleting a movie removes its progress'
 );
