@@ -233,9 +233,24 @@ npx supabase migration new <name>  # new migration
 
 **Prod auth checklist:**
 - Set Site URL to `https://the-double-cinema.web.app` and Redirect URLs to `https://the-double-cinema.web.app/**` (no localhost entries by default). `https://the-double-cinema.firebaseapp.com` serves the same site but is deliberately not allowed: the PKCE code verifier and the session are stored per origin.
+- Configure custom SMTP **before the templates**: on the Free plan newer projects cannot edit templates without it. The default Supabase SMTP sends 2 emails per hour and only to organization members. Letters go through a dedicated Gmail account, because the project has no own domain:
+  1. Create a separate Google account for the project (not a personal or work one), turn on 2-Step Verification and create an app password at https://myaccount.google.com/apppasswords. Store it in a password manager, never in git, env files or chat. Changing the Google account password revokes it.
+  2. Dashboard -> Authentication -> Emails -> SMTP Settings -> Enable custom SMTP:
+
+     | Field | Value |
+     |---|---|
+     | Sender email address | the full address of that Gmail account |
+     | Sender name | `Дубль` |
+     | Host | `smtp.gmail.com` |
+     | Port number | `465` (or `587`) |
+     | Minimum interval per user | `60` |
+     | Username | the same Gmail address |
+     | Password | the app password, without spaces |
+
+  3. Authentication -> Rate Limits: custom SMTP raises the limit to 30 emails per hour. Gmail itself allows about 500 emails per day. If the project gets its own domain, switch to a transactional mail service.
 - Paste the templates in Dashboard -> Auth -> Email Templates (subjects from `supabase/config.toml`, bodies from `supabase/templates/`). Do **not** run `npx supabase config push` with this file as is: it uploads the whole `[auth]` section and would reset prod Site URL and Redirect URLs to localhost.
-- Configure custom SMTP (the default Supabase SMTP is rate-limited and sends only to team members).
 - Enable email confirmations.
+- Check with an address outside the Supabase organization: register and open the letter in the same browser → signed in on the `web.app` site; then request a password reset and open that letter in the same browser → `/reset-password` on the `web.app` site. Check the spam folder too. If a letter does not arrive, see Dashboard -> Logs -> Auth.
 
 **Rules:** the schema changes only through migrations (`supabase/migrations/`), never through Studio.
 
