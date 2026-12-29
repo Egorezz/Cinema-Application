@@ -10,6 +10,7 @@ import {
 import {
   TmdbClient,
   TmdbNotFoundError,
+  type TmdbTv,
   TmdbUpstreamError,
 } from "../_shared/tmdb.ts";
 import {
@@ -17,10 +18,10 @@ import {
   parseInput,
   splitGenreIds,
   toEpisodeRows,
-  toSeasonPlan,
+  toSeasonRows,
   tvToTitleRow,
 } from "./mapping.ts";
-import type { CatalogStore } from "./store.ts";
+import type { CatalogStore, EpisodeRow, SeasonRow } from "./store.ts";
 
 export type ImportTitleDeps = {
   tmdbApiKey: string | undefined;
@@ -44,6 +45,35 @@ function mapError(error: unknown): unknown {
     });
   }
   return error;
+}
+
+type FetchedSeason = { row: SeasonRow; episodes: EpisodeRow[] };
+
+async function fetchSeasons(
+  tmdb: TmdbClient,
+  tv: TmdbTv,
+  log: Logger,
+): Promise<{ seasons: FetchedSeason[]; skipped: number[] }> {
+  const seasons: FetchedSeason[] = [];
+  const skipped: number[] = [];
+  for (const row of toSeasonRows(tv)) {
+    try {
+      const season = await tmdb.tvSeason(tv.id, row.season_number);
+      seasons.push({ row, episodes: toEpisodeRows(season, log) });
+    } catch (error) {
+      if (
+        !(error instanceof TmdbUpstreamError) || error.reason !== "season_404"
+      ) {
+        throw error;
+      }
+      log("season_skipped", {
+        season_number: row.season_number,
+        reason: error.reason,
+      });
+      skipped.push(row.season_number);
+    }
+  }
+  return { seasons, skipped };
 }
 
 async function readBody(req: Request): Promise<unknown> {
@@ -79,6 +109,9 @@ export function createImportTitleHandler(
       const tv = type === "series" ? await tmdb.tv(tmdbId) : null;
       const titleRow = movie ? movieToTitleRow(movie) : tvToTitleRow(tv!);
       const genres = movie ? movie.genres : tv!.genres;
+      const { seasons, skipped } = tv
+        ? await fetchSeasons(tmdb, tv, deps.log)
+        : { seasons: [], skipped: [] };
 
       const titleId = await store.upsertTitle(titleRow);
 
@@ -91,29 +124,26 @@ export function createImportTitleHandler(
       }
       await store.setTitleGenres(titleId, keep);
 
-      let seasons = 0;
       let episodes = 0;
-      if (tv) {
-        const plan = toSeasonPlan(tv);
-        const seasonIds = await store.upsertSeasons(titleId, plan.rows);
-        seasons = plan.rows.length;
-        for (const seasonNumber of plan.fetchSeasonNumbers) {
-          const season = await tmdb.tvSeason(tmdbId, seasonNumber);
-          episodes += await store.upsertEpisodes(
-            seasonIds.get(seasonNumber)!,
-            toEpisodeRows(season, deps.log),
-          );
-        }
+      const seasonIds = await store.upsertSeasons(
+        titleId,
+        seasons.map((s) => s.row),
+      );
+      for (const season of seasons) {
+        episodes += await store.upsertEpisodes(
+          seasonIds.get(season.row.season_number)!,
+          season.episodes,
+        );
       }
 
-      deps.log("imported", {
-        tmdb_id: tmdbId,
-        type,
+      const data = {
         title_id: titleId,
-        seasons,
+        seasons: seasons.length,
         episodes,
-      });
-      return json({ data: { title_id: titleId, seasons, episodes } });
+        skipped_seasons: skipped,
+      };
+      deps.log("imported", { tmdb_id: tmdbId, type, ...data });
+      return json({ data });
     } catch (error) {
       return errorResponse(mapError(error), deps.log);
     }

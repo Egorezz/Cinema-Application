@@ -103,7 +103,7 @@ Deno.test("TC310: re-import against local Supabase creates no duplicates and che
       .from("seasons")
       .select("id")
       .eq("title_id", seriesRows[0].id);
-    assertEquals(seasons?.length, 3);
+    assertEquals(seasons?.length, 2);
     const { data: episodes } = await admin
       .from("episodes")
       .select("id")

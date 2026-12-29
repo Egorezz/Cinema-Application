@@ -221,7 +221,7 @@ Deno.test("TC301: imports a movie with mapped columns and one TMDB call", async 
   assertEquals(response.status, 200);
   const titleId = store.titles[0].id;
   assertEquals(JSON.parse(text), {
-    data: { title_id: titleId, seasons: 0, episodes: 0 },
+    data: { title_id: titleId, seasons: 0, episodes: 0, skipped_seasons: [] },
   });
   assertEquals(store.titles, [{
     id: titleId,
@@ -253,12 +253,17 @@ Deno.test("TC302: imports a series with deduped seasons and valid episodes", asy
 
   assertEquals(response.status, 200);
   assertEquals(await response.json(), {
-    data: { title_id: store.titles[0].id, seasons: 3, episodes: 3 },
+    data: {
+      title_id: store.titles[0].id,
+      seasons: 2,
+      episodes: 3,
+      skipped_seasons: [],
+    },
   });
   assertEquals(store.titles[0].status, "returning");
   assertEquals(
     store.seasons.map((s) => [s.season_number, s.name]),
-    [[0, "Спецвыпуски"], [1, "Сезон 1"], [2, "Сезон 2"]],
+    [[0, "Спецвыпуски"], [1, "Сезон 1"]],
   );
   assertEquals(calls.map((c) => new URL(c).pathname), [
     "/3/tv/900002",
@@ -471,19 +476,22 @@ Deno.test("TC308: upstream, store and config failures map to stable codes", asyn
       log: { reason: "empty_title" },
     },
     {
-      name: "season 500",
+      name: "later season 500",
       body: seriesBody,
       routes: seriesRoutes({ "/3/tv/900002/season/1": { status: 500 } }),
       status: 502,
       code: "upstream_failed",
+      noWrites: true,
+      log: { reason: "http_500" },
     },
     {
-      name: "season 404",
+      name: "later season network",
       body: seriesBody,
-      routes: seriesRoutes({ "/3/tv/900002/season/1": { status: 404 } }),
+      routes: seriesRoutes({ "/3/tv/900002/season/1": "network" }),
       status: 502,
       code: "upstream_failed",
-      log: { reason: "season_404" },
+      noWrites: true,
+      log: { reason: "network" },
     },
     {
       name: "store failure",
@@ -543,6 +551,29 @@ Deno.test("TC308: upstream, store and config failures map to stable codes", asyn
       assertEquals(errorLog?.details, { code: c.code, ...c.log }, c.name);
     }
   }
+});
+
+Deno.test("TC308: a season answering 404 is skipped and reported", async () => {
+  const { handler, store, logs } = setup({
+    routes: seriesRoutes({ "/3/tv/900002/season/1": { status: 404 } }),
+  });
+
+  const response = await handler(post(seriesBody));
+
+  assertEquals(response.status, 200);
+  assertEquals(await response.json(), {
+    data: {
+      title_id: store.titles[0].id,
+      seasons: 1,
+      episodes: 1,
+      skipped_seasons: [1],
+    },
+  });
+  assertEquals(store.seasons.map((s) => s.season_number), [0]);
+  assertEquals(
+    logs.filter((l) => l.event === "season_skipped").map((l) => l.details),
+    [{ season_number: 1, reason: "season_404" }],
+  );
 });
 
 Deno.test("TC309: OPTIONS and every response carry CORS headers", async () => {

@@ -9,8 +9,6 @@ import type { EpisodeRow, SeasonRow, TitleRow } from "./store.ts";
 
 export type ImportInput = { tmdbId: number; type: "movie" | "series" };
 
-export type SeasonPlan = { rows: SeasonRow[]; fetchSeasonNumbers: number[] };
-
 const maxInt = 2147483647;
 const maxSmallint = 32767;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -121,8 +119,8 @@ export function tvToTitleRow(tv: TmdbTv): TitleRow {
   };
 }
 
-export function toSeasonPlan(tv: TmdbTv): SeasonPlan {
-  const byNumber = new Map<number, { row: SeasonRow; fetch: boolean }>();
+export function toSeasonRows(tv: TmdbTv): SeasonRow[] {
+  const byNumber = new Map<number, { row: SeasonRow; hasEpisodes: boolean }>();
   for (const season of tv.seasons) {
     if (typeof season !== "object" || season === null) continue;
     const number = season.season_number;
@@ -133,18 +131,13 @@ export function toSeasonPlan(tv: TmdbTv): SeasonPlan {
         name: trimmedOrNull(season.name),
         poster_path: pathOrNull(season.poster_path),
       },
-      fetch: isIntIn(season.episode_count, 1, Number.MAX_SAFE_INTEGER),
+      hasEpisodes: isIntIn(season.episode_count, 1, Number.MAX_SAFE_INTEGER),
     });
   }
-  const sorted = [...byNumber.values()].sort((a, b) =>
-    a.row.season_number - b.row.season_number
-  );
-  return {
-    rows: sorted.map((s) => s.row),
-    fetchSeasonNumbers: sorted.filter((s) => s.fetch).map((s) =>
-      s.row.season_number
-    ),
-  };
+  return [...byNumber.values()]
+    .filter((s) => s.hasEpisodes)
+    .map((s) => s.row)
+    .sort((a, b) => a.season_number - b.season_number);
 }
 
 export function toEpisodeRows(season: TmdbSeason, log: Logger): EpisodeRow[] {
