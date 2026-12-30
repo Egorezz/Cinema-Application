@@ -100,6 +100,10 @@ hls.js is vendored, not loaded from a CDN: `web/vendor/hls/hls.min.js` (version 
 
 On iPhone and iPad (also when iPadOS reports itself as a Mac) inline Safari ignores `video.volume`, and hardware buttons do not lift `muted`. There the player hides the volume slider and the mute button and shows a fullscreen button instead: it opens the native iOS player (`webkitEnterFullscreen()`), which has the system volume, mute and hardware-button control.
 
+### Seek preview (6.16)
+
+Hovering or dragging the seek bar shows the frame and the time of that point above it. The frame comes from a second, muted `<video>` element (`data/engine/web_frame_preview_engine_impl.dart`) that never plays and only seeks, so the main video keeps its position, sound and progress. The preview source is opened on the first hover or drag, 120 ms after the pointer rests, and is dropped when the episode changes or the page closes. HLS previews load only the lowest quality level and about one segment per point; MP4 previews use `video.src`. If a frame cannot be loaded within 10 seconds, only the time stays and the next hover tries again. On iPhone and iPad the preview shows the time only.
+
 ## Seed media and CORS (6.14)
 
 Every source in `supabase/seed.sql` is served with `Access-Control-Allow-Origin: *`, so the player can load it from any origin (local `http://localhost:3000` and the production host alike). No source had to be moved, and the app has no `videos` Storage bucket.
