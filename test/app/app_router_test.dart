@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cinema_app/app/app.dart';
 import 'package:cinema_app/core/l10n/catalog_strings.dart';
 import 'package:cinema_app/core/l10n/strings.dart';
+import 'package:cinema_app/core/l10n/subscription_strings.dart';
 import 'package:cinema_app/core/router/app_routes.dart';
 import 'package:cinema_app/core/ui/not_found_page.dart';
 import 'package:cinema_app/core/ui/widgets/home_logo_link.dart';
@@ -25,6 +26,7 @@ import '../helpers/fake_app_locator.dart';
 import '../helpers/fake_auth_repository.dart';
 import '../helpers/fake_home_repository.dart';
 import '../helpers/fake_player.dart';
+import '../helpers/fake_subscription_repository.dart';
 import '../helpers/fake_title_details_repository.dart';
 import '../helpers/fake_titles_repository.dart';
 
@@ -46,6 +48,7 @@ void main() {
     FakeTitleDetailsRepository? titleDetails,
     FakeVideoSourceRepository? videoSources,
     FakePlaybackEngine? engine,
+    FakeSubscriptionRepository? subscriptions,
     bool settle = true,
     Size size = const Size(800, 1000),
   }) async {
@@ -68,6 +71,7 @@ void main() {
           titleDetailsRepository: titleDetails,
           videoSourceRepository: videoSources,
           playbackEngine: engine,
+          subscriptionRepository: subscriptions,
         ).create(),
         initialLocation: location,
       ),
@@ -618,5 +622,54 @@ void main() {
 
     expect(find.byKey(const Key('home_page')), findsOneWidget);
     expect(currentLocation(tester), AppRoutes.home);
+  });
+
+  FakeTitleDetailsRepository runningSeries() => FakeTitleDetailsRepository(
+    result: const TitleDetails(id: 7, type: TitleType.series, title: 'Тьма'),
+  );
+
+  testWidgets('7.8-TC18: a subscription made on the series page is shown after '
+      'a restart', (tester) async {
+    final subscriptions = FakeSubscriptionRepository();
+    Future<void> open() => pumpAt(
+      tester,
+      '/title/7',
+      repository: FakeAuthRepository(user: user),
+      titleDetails: runningSeries(),
+      subscriptions: subscriptions,
+    );
+    await open();
+
+    await tester.tap(find.text(SubscriptionStrings.subscribe));
+    await tester.pumpAndSettle();
+    expect(find.text(SubscriptionStrings.subscribed), findsOneWidget);
+
+    await open();
+    expect(find.text(SubscriptionStrings.subscribed), findsOneWidget);
+  });
+
+  testWidgets('7.8-TC19: sign-out and a user switch reload the subscription '
+      'state', (tester) async {
+    final auth = FakeAuthRepository(user: user);
+    final subscriptions = FakeSubscriptionRepository(subscribed: {7});
+    await pumpAt(
+      tester,
+      '/title/7',
+      repository: auth,
+      titleDetails: runningSeries(),
+      subscriptions: subscriptions,
+    );
+    expect(find.text(SubscriptionStrings.subscribed), findsOneWidget);
+    expect(subscriptions.calls, ['isSubscribed(7)']);
+
+    auth.emit(null);
+    await tester.pumpAndSettle();
+    expect(find.text(SubscriptionStrings.subscribe), findsOneWidget);
+    expect(subscriptions.calls, ['isSubscribed(7)']);
+
+    auth.emit(other);
+    await tester.pumpAndSettle();
+    expect(find.text(SubscriptionStrings.subscribed), findsOneWidget);
+    expect(subscriptions.calls, ['isSubscribed(7)', 'isSubscribed(7)']);
   });
 }

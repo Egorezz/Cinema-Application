@@ -31,6 +31,8 @@ import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit
 import 'package:cinema_app/features/player/presentation/player/bloc/seek_preview_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/player_page.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/widgets.dart';
+import 'package:cinema_app/features/subscriptions/presentation/shared/bloc/subscription/subscription_cubit.dart';
+import 'package:cinema_app/features/subscriptions/presentation/shared/ui/widgets/widgets.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/episodes_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_cubit.dart';
 import 'package:cinema_app/features/title/presentation/title/bloc/title_share_cubit.dart';
@@ -133,6 +135,13 @@ class AppRouter {
                           param1: titleId,
                           param2: type,
                         ),
+                    seriesActionBuilder: (details) => SubscriptionAction(
+                      titleId: details.id,
+                      isEnded: details.isEnded,
+                      viewerId: viewerId,
+                      cubitFactory: (titleId) =>
+                          _locator<SubscriptionCubit>(param1: titleId),
+                    ),
                     viewerId: viewerId,
                     selectedSeason: season,
                     headerActions: const [
