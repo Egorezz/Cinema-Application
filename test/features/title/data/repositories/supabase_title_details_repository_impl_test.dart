@@ -94,7 +94,7 @@ void main() {
 
     const select =
         'select(id, type, title, original_title, overview, poster_path, '
-        'backdrop_path, year, rating, genres(id, name), '
+        'backdrop_path, year, rating, status, genres(id, name), '
         'seasons(season_number))';
     expect(calls, [
       select,

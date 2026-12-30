@@ -18,6 +18,7 @@ class TitleDetailsMapper {
       rating: _rating(row['rating']),
       genres: _genres(row['genres']),
       seasonNumbers: _seasons(row['seasons']),
+      isEnded: const {'ended', 'canceled'}.contains(row['status']),
     );
   }
 

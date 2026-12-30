@@ -135,4 +135,15 @@ void main() {
 
     expect(() => mapper.fromRow(malformed), throwsFormatException);
   });
+
+  for (final (status, isEnded) in const [
+    ('ended', true),
+    ('canceled', true),
+    ('returning', false),
+    (null, false),
+  ]) {
+    test('7.8-TC5: status $status maps to isEnded $isEnded', () {
+      expect(mapper.fromRow(row({'status': status})).isEnded, isEnded);
+    });
+  }
 }
