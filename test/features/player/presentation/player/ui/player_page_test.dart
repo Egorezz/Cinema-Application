@@ -22,6 +22,7 @@ import 'package:cinema_app/features/player/presentation/player/ui/widgets/player
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_surface.dart';
 import 'package:cinema_app/features/title/domain/failures/title_failure.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -886,6 +887,41 @@ void main() {
     await tester.pump();
 
     verify(() => preview.hide()).called(1);
+  });
+
+  testWidgets('TC256: an arrow key after a click and a mouse move does not '
+      'bring the preview back to the click', (tester) async {
+    await pumpPage(tester, readyState);
+    final bar = tester.getRect(seekSlider);
+    Offset pointAt(double share) =>
+        Offset(bar.left + bar.width * share, bar.center.dy);
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(gesture.removePointer);
+    await gesture.addPointer(location: besideCenterControls(tester));
+    await gesture.moveTo(pointAt(0.1));
+    await gesture.down(pointAt(0.1));
+    await gesture.up();
+    await gesture.moveTo(pointAt(0.8));
+    tester
+        .widget<FocusableActionDetector>(
+          find.descendant(
+            of: seekSlider,
+            matching: find.byType(FocusableActionDetector),
+          ),
+        )
+        .focusNode!
+        .requestFocus();
+    await tester.pump();
+    clearInteractions(preview);
+    clearInteractions(cubit);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+
+    final sought =
+        verify(() => cubit.seek(captureAny())).captured.single as Duration;
+    final shown = verify(() => preview.show(captureAny())).captured;
+    expect(shown.last, sought);
   });
 
   testWidgets('TC249: a second finger tap on the video while the thumb is '

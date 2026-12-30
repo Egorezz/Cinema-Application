@@ -56,6 +56,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
 
   void _onHover(PointerHoverEvent event) {
     if (event.kind == PointerDeviceKind.touch) return;
+    _trackMouse(event);
     if (!_enabled || _isScrubbing) return;
     _showPreviewAt(event.localPosition.dx);
   }
@@ -102,6 +103,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
     } else {
       _hidePreview();
     }
+    _isMousePress = false;
     widget._onScrubEnd();
     widget._onSeek(_positionOf(value));
   }
@@ -111,6 +113,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
     super.didUpdateWidget(oldWidget);
     if (_enabled || !_isScrubbing) return;
     _isScrubbing = false;
+    _isMousePress = false;
     _dragSeconds = null;
     widget._onScrubEnd();
   }
