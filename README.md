@@ -232,7 +232,7 @@ npx supabase migration new <name>  # new migration
 - Login keeps browser autofill (save and fill passwords) and has the show-password toggle; toggling it on a focused field drops and restores focus to dodge a Flutter web autofill bug (the field locked up after repeated toggles). Register password fields opt out of autofill, so no strong-password generation.
 
 **Prod auth checklist:**
-- Set Site URL to `https://the-double-cinema.web.app` and Redirect URLs to `https://the-double-cinema.web.app/**` (no localhost entries by default). `https://the-double-cinema.firebaseapp.com` serves the same site but is deliberately not allowed: the PKCE code verifier and the session are stored per origin.
+- Set Site URL to `https://the-double-cinema.web.app` and Redirect URLs to `https://the-double-cinema.web.app/**` (no localhost entries by default). `https://the-double-cinema.firebaseapp.com` is deliberately not allowed: the PKCE code verifier and the session are stored per origin, so `web/index.html` redirects that host to `web.app`, keeping the path and query.
 - Configure custom SMTP **before the templates**: on the Free plan newer projects cannot edit templates without it. The default Supabase SMTP sends 2 emails per hour and only to organization members. Letters go through a dedicated Gmail account, because the project has no own domain:
   1. Create a separate Google account for the project (not a personal or work one), turn on 2-Step Verification and create an app password at https://myaccount.google.com/apppasswords. Store it in a password manager, never in git, env files or chat. Changing the Google account password revokes it.
   2. Dashboard -> Authentication -> Emails -> SMTP Settings -> Enable custom SMTP:
@@ -343,7 +343,7 @@ npx supabase migration new <name>  # new migration
 
 ## Web hosting (Firebase)
 
-The web app is served by Firebase Hosting at `https://the-double-cinema.web.app`. `firebase.json` holds the rules: every unknown path returns `index.html` (SPA rewrite) and every file is sent with `Cache-Control: no-cache`, because Flutter file names have no content hash and a cached copy would mix old and new files. Deploys are manual. Run every command from the repo root.
+The web app is served by Firebase Hosting at `https://the-double-cinema.web.app`. `firebase.json` holds the rules: every unknown path returns `index.html` (SPA rewrite) and every file is sent with `Cache-Control: no-cache`, because Flutter file names have no content hash and a cached copy would mix old and new files. The headers also forbid embedding the app in other sites (`frame-ancestors`) and MIME sniffing (`nosniff`). Deploys are manual. Run every command from the repo root.
 
 **First-time setup (once per machine):**
 
@@ -372,7 +372,7 @@ git status
 npx firebase-tools@16 deploy --only hosting
 ```
 
-The `predeploy` hook runs `flutter build web --release --dart-define-from-file env/prod.json` first, so a dev or phone build left in `build/web` is never uploaded. If `env/prod.json` is missing, the build fails and the deploy stops. Keep the space in the hook: with `=` the Firebase CLI on Windows takes the whole command for a variable assignment, silently skips the build and uploads the old `build/web`. The deploy log must show `Built build\web`.
+The `predeploy` hook first runs `node tool/check_prod_env.js`: it stops the deploy if `env/prod.json` is missing, `SUPABASE_URL` does not start with `https://` or the key is still the placeholder. Then it runs `flutter build web --release --dart-define-from-file env/prod.json`, so a dev or phone build left in `build/web` is never uploaded. Keep the space in the hook: with `=` the Firebase CLI on Windows takes the whole command for a variable assignment, silently skips the build and uploads the old `build/web`. The deploy log must show `Built build\web`.
 
 **Check after deploy:** open `/`, open `/title/123` directly (the app renders its own page, not a hosting 404), then reload the tab.
 
