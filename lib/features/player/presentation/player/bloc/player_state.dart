@@ -1,5 +1,6 @@
 import 'package:cinema_app/features/player/domain/entities/episode_navigation.dart';
 import 'package:cinema_app/features/player/domain/entities/playback_snapshot.dart';
+import 'package:cinema_app/features/player/domain/entities/video_source.dart';
 import 'package:cinema_app/features/player/domain/failures/player_failure.dart';
 import 'package:equatable/equatable.dart';
 
@@ -38,6 +39,7 @@ class PlayerState extends Equatable {
     this.isFullscreen = false,
     this.navigation = EpisodeNavigation.none,
     this.resumeOffer,
+    this.source,
   });
 
   final PlayerViewStatus status;
@@ -45,6 +47,7 @@ class PlayerState extends Equatable {
   final bool isFullscreen;
   final EpisodeNavigation navigation;
   final Duration? resumeOffer;
+  final VideoSource? source;
 
   PlayerState copyWith({
     PlayerViewStatus? status,
@@ -53,12 +56,15 @@ class PlayerState extends Equatable {
     EpisodeNavigation? navigation,
     Duration? resumeOffer,
     bool clearResumeOffer = false,
+    VideoSource? source,
+    bool clearSource = false,
   }) => PlayerState(
     status: status ?? this.status,
     playback: playback ?? this.playback,
     isFullscreen: isFullscreen ?? this.isFullscreen,
     navigation: navigation ?? this.navigation,
     resumeOffer: clearResumeOffer ? null : resumeOffer ?? this.resumeOffer,
+    source: clearSource ? null : source ?? this.source,
   );
 
   @override
@@ -68,5 +74,6 @@ class PlayerState extends Equatable {
     isFullscreen,
     navigation,
     resumeOffer,
+    source,
   ];
 }

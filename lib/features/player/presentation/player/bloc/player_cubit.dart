@@ -97,6 +97,7 @@ class PlayerCubit extends Cubit<PlayerState> {
         status: keepsPlaybackView ? state.status : const PlayerLoading(),
         navigation: EpisodeNavigation.none,
         clearResumeOffer: true,
+        clearSource: true,
       ),
     );
     if (target case EpisodeTarget(:final episodeId)) {
@@ -125,6 +126,7 @@ class PlayerCubit extends Cubit<PlayerState> {
         state.copyWith(
           status: const PlayerReady(),
           resumeOffer: _resumeOfferFrom(saved),
+          source: sources.first,
         ),
       );
       await _engine.play();
