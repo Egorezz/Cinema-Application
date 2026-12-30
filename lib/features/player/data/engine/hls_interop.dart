@@ -13,6 +13,8 @@ extension type Hls._(JSObject _) implements JSObject {
 
   external int loadLevel;
 
+  external JSArray<HlsLevel> get levels;
+
   external void startLoad(num startPosition);
 
   external void loadSource(String url);
@@ -40,6 +42,23 @@ extension type HlsEvents._(JSObject _) implements JSObject {
 
   @JS('MANIFEST_PARSED')
   external String get manifestParsed;
+
+  @JS('FRAG_BUFFERED')
+  external String get fragBuffered;
+}
+
+extension type HlsLevel._(JSObject _) implements JSObject {
+  external HlsLevelDetails? get details;
+}
+
+extension type HlsLevelDetails._(JSObject _) implements JSObject {
+  external JSArray<HlsFragment> get fragments;
+}
+
+extension type HlsFragment._(JSObject _) implements JSObject {
+  external double get start;
+
+  external double get duration;
 }
 
 extension type HlsErrorData._(JSObject _) implements JSObject {

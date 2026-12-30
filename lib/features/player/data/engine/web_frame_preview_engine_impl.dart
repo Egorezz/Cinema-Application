@@ -4,6 +4,7 @@ import 'dart:js_interop';
 import 'dart:math' show max;
 import 'dart:ui_web' as ui_web;
 
+import 'package:cinema_app/features/player/data/engine/buffered_ranges.dart';
 import 'package:cinema_app/features/player/data/engine/hls_interop.dart';
 import 'package:cinema_app/features/player/data/engine/hls_script_loader.dart';
 import 'package:cinema_app/features/player/data/engine/preview_frame_fit.dart';
@@ -21,6 +22,7 @@ class PlatformFramePreviewEngineImpl implements FramePreviewEngine {
     _videos[viewParams] = _video;
     _video
       ..addEventListener('loadedmetadata', _metadataListener)
+      ..addEventListener('progress', _progressListener)
       ..addEventListener('resize', _resizeListener)
       ..addEventListener('seeked', _seekedListener)
       ..addEventListener('error', _errorListener);
@@ -37,12 +39,19 @@ class PlatformFramePreviewEngineImpl implements FramePreviewEngine {
   final HlsScriptLoader _loader;
   final HTMLVideoElement _video = HTMLVideoElement();
   late final JSFunction _metadataListener = ((Event _) => _onMetadata()).toJS;
+  late final JSFunction _progressListener = ((
+    Event _,
+  ) => _reportProgress()).toJS;
   late final JSFunction _resizeListener = ((Event _) => _updateFit()).toJS;
   late final JSFunction _seekedListener = ((Event _) => _onSeeked()).toJS;
   late final JSFunction _errorListener = ((Event _) => _onVideoError()).toJS;
+  final StreamController<void> _progress = StreamController.broadcast(
+    sync: true,
+  );
   Hls? _hls;
   Completer<Duration?>? _pending;
   double _pendingSeconds = 0;
+  double? _gapExitSeconds;
   bool _hasRepeatedSeek = false;
   int _openGeneration = 0;
   bool _isOpen = false;
@@ -57,6 +66,9 @@ class PlatformFramePreviewEngineImpl implements FramePreviewEngine {
 
   @override
   final String viewParams;
+
+  @override
+  Stream<void> get progress => _progress.stream;
 
   @override
   void open(VideoSource source) {
@@ -78,6 +90,7 @@ class PlatformFramePreviewEngineImpl implements FramePreviewEngine {
     final pending = Completer<Duration?>();
     _pending = pending;
     _pendingSeconds = position.inMilliseconds / 1000;
+    _gapExitSeconds = null;
     _hasRepeatedSeek = false;
     if (_video.readyState >= HTMLMediaElement.HAVE_METADATA) _seekToPending();
     return pending.future;
@@ -102,11 +115,13 @@ class PlatformFramePreviewEngineImpl implements FramePreviewEngine {
     _disposed = true;
     _video
       ..removeEventListener('loadedmetadata', _metadataListener)
+      ..removeEventListener('progress', _progressListener)
       ..removeEventListener('resize', _resizeListener)
       ..removeEventListener('seeked', _seekedListener)
       ..removeEventListener('error', _errorListener);
     _videos.remove(viewParams);
     release();
+    await _progress.close();
   }
 
   Future<void> _openHls(Uri url, int generation) async {
@@ -145,6 +160,14 @@ class PlatformFramePreviewEngineImpl implements FramePreviewEngine {
           hls
             ..loadLevel = 0
             ..startLoad(_pending == null ? 0 : _pendingSeconds);
+        }).toJS,
+      )
+      ..on(
+        Hls.events.fragBuffered,
+        ((JSString _, JSAny? _) {
+          if (generation != _openGeneration) return;
+          _reportProgress();
+          _skipGap();
         }).toJS,
       )
       ..on(
@@ -189,11 +212,18 @@ class PlatformFramePreviewEngineImpl implements FramePreviewEngine {
   }
 
   void _onMetadata() {
+    _reportProgress();
     _updateFit();
     _seekToPending();
   }
 
+  void _reportProgress() {
+    if (_isOpen) _progress.add(null);
+  }
+
   double get _targetSeconds {
+    final gapExit = _gapExitSeconds;
+    if (gapExit != null) return gapExit;
     final duration = _video.duration;
     if (!duration.isFinite) return max(0, _pendingSeconds);
     return _pendingSeconds
@@ -204,6 +234,40 @@ class PlatformFramePreviewEngineImpl implements FramePreviewEngine {
   void _seekToPending() {
     if (_pending == null) return;
     _video.currentTime = _targetSeconds;
+    _skipGap();
+  }
+
+  void _skipGap() {
+    if (_pending == null || !_video.seeking || _gapExitSeconds != null) return;
+    final target = _targetSeconds;
+    final segment = _segmentAt(target);
+    if (segment == null) return;
+    final exit = _bufferedRanges.gapExit(target, segment: segment);
+    if (exit == null) return;
+    _gapExitSeconds = exit;
+    _video.currentTime = exit;
+  }
+
+  TimeRange? _segmentAt(double target) {
+    final hls = _hls;
+    if (hls == null) return null;
+    final details = hls.levels.toDart.elementAtOrNull(hls.loadLevel)?.details;
+    if (details == null) return null;
+    for (final fragment in details.fragments.toDart) {
+      final end = fragment.start + fragment.duration;
+      if (fragment.start <= target && target < end) {
+        return (start: fragment.start, end: end);
+      }
+    }
+    return null;
+  }
+
+  BufferedRanges get _bufferedRanges {
+    final buffered = _video.buffered;
+    return BufferedRanges([
+      for (var i = 0; i < buffered.length; i++)
+        (start: buffered.start(i), end: buffered.end(i)),
+    ]);
   }
 
   void _onSeeked() {

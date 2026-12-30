@@ -7,6 +7,8 @@ abstract interface class FramePreviewEngine {
 
   Object get viewParams;
 
+  Stream<void> get progress;
+
   void open(VideoSource source);
 
   Future<Duration?> showFrame(Duration position);

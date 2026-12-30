@@ -6,16 +6,21 @@ import 'package:cinema_app/features/player/presentation/player/bloc/seek_preview
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class SeekPreviewCubit extends Cubit<SeekPreviewState> {
-  SeekPreviewCubit({required this._engine}) : super(const SeekPreviewState());
+  SeekPreviewCubit({required this._engine}) : super(const SeekPreviewState()) {
+    _progressSubscription = _engine.progress.listen((_) => _onProgress());
+  }
 
   static const requestDelay = Duration(milliseconds: 120);
   static const frameTimeout = Duration(seconds: 10);
+  static const maxFrameWait = Duration(seconds: 30);
   static const maxFrameDrift = Duration(seconds: 4);
 
   final FramePreviewEngine _engine;
+  late final StreamSubscription<void> _progressSubscription;
   VideoSource? _source;
   Timer? _requestTimer;
   Timer? _answerTimer;
+  Timer? _frameWaitTimer;
   int _generation = 0;
   bool _isOpen = false;
   bool _hasFailed = false;
@@ -49,6 +54,7 @@ class SeekPreviewCubit extends Cubit<SeekPreviewState> {
 
   void hide() {
     _cancelRequest();
+    _stopAnswerTimer();
     _targetSecond = null;
     _hasFailed = false;
     _hasReopened = false;
@@ -104,17 +110,27 @@ class SeekPreviewCubit extends Cubit<SeekPreviewState> {
       _engine.open(source);
     }
     _answerTimer ??= Timer(frameTimeout, _failSource);
+    _frameWaitTimer?.cancel();
+    _frameWaitTimer = Timer(maxFrameWait, _failSource);
     final shown = await _engine.showFrame(target);
-    if (shown != null) _stopAnswerTimer();
+    if (shown != null) {
+      _stopAnswerTimer();
+      _frameWaitTimer?.cancel();
+    }
     return shown;
   }
 
   bool _isCurrent(int generation) => !isClosed && generation == _generation;
 
+  void _onProgress() {
+    if (_answerTimer == null) return;
+    _stopAnswerTimer();
+    _answerTimer = Timer(frameTimeout, _failSource);
+  }
+
   void _failSource() {
     _cancelRequest();
     _releaseEngine();
-    if (!state.isVisible) return;
     _hasFailed = true;
     _emitFrame(SeekPreviewFrame.unavailable);
   }
@@ -129,6 +145,7 @@ class SeekPreviewCubit extends Cubit<SeekPreviewState> {
 
   void _cancelRequest() {
     _requestTimer?.cancel();
+    _frameWaitTimer?.cancel();
     _generation++;
   }
 
@@ -143,6 +160,7 @@ class SeekPreviewCubit extends Cubit<SeekPreviewState> {
   Future<void> close() async {
     _cancelRequest();
     _stopAnswerTimer();
+    await _progressSubscription.cancel();
     await _engine.dispose();
     await super.close();
   }

@@ -170,11 +170,17 @@ class FakePlaybackEngine implements PlaybackEngine {
 class FakeFramePreviewEngine implements FramePreviewEngine {
   final List<VideoSource> opened = [];
   final List<({Duration position, Completer<Duration?> result})> requests = [];
+  final _progress = StreamController<void>.broadcast(sync: true);
   int releaseCalls = 0;
   int disposeCalls = 0;
 
+  void reportProgress() => _progress.add(null);
+
   @override
   bool isSupported = true;
+
+  @override
+  Stream<void> get progress => _progress.stream;
 
   @override
   String get viewType => 'fake-seek-preview';
@@ -196,7 +202,10 @@ class FakeFramePreviewEngine implements FramePreviewEngine {
   void release() => releaseCalls++;
 
   @override
-  Future<void> dispose() async => disposeCalls++;
+  Future<void> dispose() async {
+    disposeCalls++;
+    await _progress.close();
+  }
 }
 
 class FakeFullscreenService implements FullscreenService {

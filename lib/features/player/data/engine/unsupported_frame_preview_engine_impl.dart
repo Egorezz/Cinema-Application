@@ -14,6 +14,9 @@ class PlatformFramePreviewEngineImpl implements FramePreviewEngine {
   Object get viewParams => viewType;
 
   @override
+  Stream<void> get progress => const Stream.empty();
+
+  @override
   void open(VideoSource source) {}
 
   @override

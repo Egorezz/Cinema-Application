@@ -102,7 +102,7 @@ On iPhone and iPad (also when iPadOS reports itself as a Mac) inline Safari igno
 
 ### Seek preview (6.16)
 
-Hovering or dragging the seek bar shows the frame and the time of that point above it. The frame comes from a second, muted `<video>` element (`data/engine/web_frame_preview_engine_impl.dart`) that never plays and only seeks, so the main video keeps its position, sound and progress. The preview source is opened on the first hover or drag, 120 ms after the pointer rests, and is dropped when the episode changes or the page closes. HLS previews load only the lowest quality level and about one segment per point; MP4 previews use `video.src`. If a frame cannot be loaded within 10 seconds, only the time stays and the next hover tries again. On iPhone and iPad the preview shows the time only.
+Hovering or dragging the seek bar shows the frame and the time of that point above it. The frame comes from a second, muted `<video>` element (`data/engine/web_frame_preview_engine_impl.dart`) that never plays and only seeks, so the main video keeps its position, sound and progress. The preview source is opened on the first hover or drag, 120 ms after the pointer rests, and is dropped when the episode changes or the page closes. HLS previews load only the lowest quality level and about one segment per point; MP4 previews use `video.src`. If the preview source loads nothing for 10 seconds, or keeps loading but gives no frame for one point within 30 seconds, only the time stays and the next hover tries again with a full wait. When a point falls into a gap at the start of a loaded HLS segment, the preview shows the first frame after the gap, at most 3 seconds ahead. On iPhone and iPad the preview shows the time only.
 
 ## Seed media and CORS (6.14)
 

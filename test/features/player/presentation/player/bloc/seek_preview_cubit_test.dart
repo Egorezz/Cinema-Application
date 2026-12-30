@@ -189,8 +189,8 @@ void main() {
     });
   }
 
-  test('TC247: 10 s without any frame leave only the time although the '
-      'position keeps changing, a received frame restarts the count', () {
+  test('TC247: 10 s without any progress leave only the time although the '
+      'position keeps changing', () {
     fakeAsync((async) {
       cubit
         ..setSource(source)
@@ -209,6 +209,79 @@ void main() {
 
       expect(cubit.state, stateAt(5, SeekPreviewFrame.unavailable));
       expect(engine.releaseCalls, 1);
+    });
+  });
+
+  test('TC252: a slow scrub over a source that keeps loading does not fail '
+      'it', () {
+    fakeAsync((async) {
+      cubit.setSource(source);
+      for (var second = 1; second <= 12; second++) {
+        cubit.show(at(second));
+        async.elapse(const Duration(seconds: 3));
+        engine.reportProgress();
+
+        expect(cubit.state, stateAt(second, SeekPreviewFrame.loading));
+      }
+
+      expect(engine.releaseCalls, 0);
+    });
+  });
+
+  test('TC253: a source that keeps loading without a frame for one position '
+      'leaves only the time after 30 s', () {
+    fakeAsync((async) {
+      cubit
+        ..setSource(source)
+        ..show(at(10));
+      async.elapse(debounce);
+      for (var i = 0; i < 5; i++) {
+        async.elapse(const Duration(seconds: 5));
+        engine.reportProgress();
+      }
+      async.elapse(const Duration(milliseconds: 4999));
+
+      expect(cubit.state, stateAt(10, SeekPreviewFrame.loading));
+
+      async.elapse(const Duration(milliseconds: 1));
+
+      expect(cubit.state, stateAt(10, SeekPreviewFrame.unavailable));
+      expect(engine.releaseCalls, 1);
+    });
+  });
+
+  test('TC254: progress of a released source starts no count', () {
+    fakeAsync((async) {
+      cubit
+        ..setSource(source)
+        ..show(at(10));
+      async.elapse(debounce);
+      cubit.setSource(other);
+      engine.reportProgress();
+      async.elapse(const Duration(minutes: 1));
+
+      expect(engine.releaseCalls, 1);
+      expect(cubit.state, hidden);
+    });
+  });
+
+  test('TC255: a hover after leaving the bar gets the full 10 s', () {
+    fakeAsync((async) {
+      cubit
+        ..setSource(source)
+        ..show(at(10));
+      async.elapse(debounce);
+      cubit.hide();
+      async.elapse(const Duration(seconds: 9));
+      cubit.show(at(20));
+      async.elapse(debounce + const Duration(milliseconds: 9999));
+
+      expect(cubit.state, stateAt(20, SeekPreviewFrame.loading));
+      expect(engine.releaseCalls, 0);
+
+      async.elapse(const Duration(milliseconds: 1));
+
+      expect(cubit.state, stateAt(20, SeekPreviewFrame.unavailable));
     });
   });
 
