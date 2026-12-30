@@ -6,6 +6,7 @@ import 'dart:ui_web' as ui_web;
 
 import 'package:cinema_app/features/player/data/engine/hls_interop.dart';
 import 'package:cinema_app/features/player/data/engine/hls_script_loader.dart';
+import 'package:cinema_app/features/player/data/engine/preview_frame_fit.dart';
 import 'package:cinema_app/features/player/data/platform/apple_touch_device.dart';
 import 'package:cinema_app/features/player/domain/entities/video_format.dart';
 import 'package:cinema_app/features/player/domain/entities/video_source.dart';
@@ -20,6 +21,7 @@ class PlatformFramePreviewEngineImpl implements FramePreviewEngine {
     _videos[viewParams] = _video;
     _video
       ..addEventListener('loadedmetadata', _metadataListener)
+      ..addEventListener('resize', _resizeListener)
       ..addEventListener('seeked', _seekedListener)
       ..addEventListener('error', _errorListener);
   }
@@ -34,9 +36,8 @@ class PlatformFramePreviewEngineImpl implements FramePreviewEngine {
 
   final HlsScriptLoader _loader;
   final HTMLVideoElement _video = HTMLVideoElement();
-  late final JSFunction _metadataListener = ((
-    Event _,
-  ) => _seekToPending()).toJS;
+  late final JSFunction _metadataListener = ((Event _) => _onMetadata()).toJS;
+  late final JSFunction _resizeListener = ((Event _) => _updateFit()).toJS;
   late final JSFunction _seekedListener = ((Event _) => _onSeeked()).toJS;
   late final JSFunction _errorListener = ((Event _) => _onVideoError()).toJS;
   Hls? _hls;
@@ -101,6 +102,7 @@ class PlatformFramePreviewEngineImpl implements FramePreviewEngine {
     _disposed = true;
     _video
       ..removeEventListener('loadedmetadata', _metadataListener)
+      ..removeEventListener('resize', _resizeListener)
       ..removeEventListener('seeked', _seekedListener)
       ..removeEventListener('error', _errorListener);
     _videos.remove(viewParams);
@@ -173,9 +175,22 @@ class PlatformFramePreviewEngineImpl implements FramePreviewEngine {
     _video.style
       ..width = '100%'
       ..height = '100%'
-      ..setProperty('object-fit', 'contain')
       ..background = 'black'
       ..setProperty('pointer-events', 'none');
+    _updateFit();
+  }
+
+  void _updateFit() {
+    final fit = PreviewFrameFit.fromVideoSize(
+      _video.videoWidth,
+      _video.videoHeight,
+    );
+    _video.style.setProperty('object-fit', fit.name);
+  }
+
+  void _onMetadata() {
+    _updateFit();
+    _seekToPending();
   }
 
   double get _targetSeconds {

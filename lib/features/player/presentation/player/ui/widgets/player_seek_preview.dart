@@ -17,6 +17,7 @@ class PlayerSeekPreview extends StatelessWidget {
 
   static const _phoneFrameSize = Size(160, 90);
   static const _frameSize = Size(240, 135);
+  static const double _borderWidth = 2;
   static const double _spinnerSize = 24;
   static const double _spinnerStroke = 2;
   static const _radius = BorderRadius.all(Radius.circular(AppSpacing.radiusS));
@@ -33,32 +34,44 @@ class PlayerSeekPreview extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (_frame != SeekPreviewFrame.unavailable) ...[
-          ClipRRect(
+          DecoratedBox(
             key: const Key('player_seek_preview_frame'),
-            borderRadius: _radius,
-            child: SizedBox.fromSize(
-              size: context.isPhoneScreen ? _phoneFrameSize : _frameSize,
-              child: ColoredBox(
-                color: AppColors.playerBackground,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    PlayerSurface(viewType: _viewType, viewParams: _viewParams),
-                    if (_frame == SeekPreviewFrame.loading)
-                      const ColoredBox(
-                        key: Key('player_seek_preview_placeholder'),
-                        color: AppColors.playerBackground,
-                        child: Center(
-                          child: SizedBox.square(
-                            dimension: _spinnerSize,
-                            child: CircularProgressIndicator(
-                              color: AppColors.onPlayer,
-                              strokeWidth: _spinnerStroke,
+            position: DecorationPosition.foreground,
+            decoration: const BoxDecoration(
+              border: Border.fromBorderSide(
+                BorderSide(color: AppColors.accent, width: _borderWidth),
+              ),
+              borderRadius: _radius,
+            ),
+            child: ClipRRect(
+              borderRadius: _radius,
+              child: SizedBox.fromSize(
+                size: context.isPhoneScreen ? _phoneFrameSize : _frameSize,
+                child: ColoredBox(
+                  color: AppColors.playerBackground,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      PlayerSurface(
+                        viewType: _viewType,
+                        viewParams: _viewParams,
+                      ),
+                      if (_frame == SeekPreviewFrame.loading)
+                        const ColoredBox(
+                          key: Key('player_seek_preview_placeholder'),
+                          color: AppColors.playerBackground,
+                          child: Center(
+                            child: SizedBox.square(
+                              dimension: _spinnerSize,
+                              child: CircularProgressIndicator(
+                                color: AppColors.onPlayer,
+                                strokeWidth: _spinnerStroke,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
