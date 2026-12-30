@@ -11,6 +11,7 @@ Online cinema — a Flutter **Web PWA**: catalog of movies and series, HLS/MP4 p
 | State management | **Bloc / Cubit** (`flutter_bloc`) | Explicit, testable state transitions (`bloc_test`), one immutable state per screen, a standard pattern every contributor knows. **Cubit by default**; `Bloc` + `bloc_concurrency` only where event transformers are needed (search debounce, player events) |
 | Routing | `go_router` + path URL strategy | Deep links without `#`, guards via `redirect` |
 | Backend SDK | `supabase_flutter` (added in card 3.5) | Auth, Postgres, Storage, Functions in one client; session persisted in `localStorage` |
+| Hosting | Firebase Hosting | HTTPS and SPA rewrite configured in `firebase.json`, deployed manually, see [Web hosting](#web-hosting-firebase) |
 | Models | **`equatable` + manual `fromJson`/`toJson` mapping** | No code generation to maintain; revisit `json_serializable` only if DTO mapping gets heavy |
 | Lints | `very_good_analysis` | Strict casts/inference/raw types and ~200 rules; `public_member_api_docs` is off (app, not a package) |
 | Tests | `flutter_test`, `bloc_test`, `mocktail`, `integration_test` | |
@@ -64,7 +65,7 @@ Dependency direction: `presentation → domain ← data`.
 
 - `usePathUrlStrategy()` in `main.dart`: URLs look like `/about`, not `/#/about`.
 - All paths are constants in `lib/core/router/app_routes.dart` (`AppRoutes`); the router is built by `AppRouter` in `lib/app/app_router.dart`, whose route builders provide screen cubits from the get_it locator wired in `lib/app/di.dart`. Unknown paths render `NotFoundPage`.
-- Hosting must rewrite every path to `index.html` (SPA fallback), otherwise a direct URL or reload returns 404. Configured in card 0.6.
+- Hosting must rewrite every path to `index.html` (SPA fallback), otherwise a direct URL or reload returns 404. The rewrite lives in `firebase.json`.
 - Filter and season state lives in query parameters; auth/admin guards are added via the router `redirect`.
 
 ## HLS playback spike (6.1)
@@ -230,11 +231,26 @@ npx supabase migration new <name>  # new migration
 
 - Login keeps browser autofill (save and fill passwords) and has the show-password toggle; toggling it on a focused field drops and restores focus to dodge a Flutter web autofill bug (the field locked up after repeated toggles). Register password fields opt out of autofill, so no strong-password generation.
 
-**Prod auth checklist (card 0.6, needs the hosting domain):**
-- Set Site URL to the prod domain and Redirect URLs to `https://<domain>/**` (no localhost entries by default).
+**Prod auth checklist:**
+- Set Site URL to `https://the-double-cinema.web.app` and Redirect URLs to `https://the-double-cinema.web.app/**` (no localhost entries by default). `https://the-double-cinema.firebaseapp.com` is deliberately not allowed: the PKCE code verifier and the session are stored per origin, so `web/index.html` redirects that host to `web.app`, keeping the path and query.
+- Configure custom SMTP **before the templates**: on the Free plan newer projects cannot edit templates without it. The default Supabase SMTP sends 2 emails per hour and only to organization members. Letters go through a dedicated Gmail account, because the project has no own domain:
+  1. Create a separate Google account for the project (not a personal or work one), turn on 2-Step Verification and create an app password at https://myaccount.google.com/apppasswords. Store it in a password manager, never in git, env files or chat. Changing the Google account password revokes it.
+  2. Dashboard -> Authentication -> Emails -> SMTP Settings -> Enable custom SMTP:
+
+     | Field | Value |
+     |---|---|
+     | Sender email address | the full address of that Gmail account |
+     | Sender name | `Дубль` |
+     | Host | `smtp.gmail.com` |
+     | Port number | `465` (or `587`) |
+     | Minimum interval per user | `60` |
+     | Username | the same Gmail address |
+     | Password | the app password, without spaces |
+
+  3. Authentication -> Rate Limits: custom SMTP raises the limit to 30 emails per hour. Gmail itself allows about 500 emails per day. If the project gets its own domain, switch to a transactional mail service.
 - Paste the templates in Dashboard -> Auth -> Email Templates (subjects from `supabase/config.toml`, bodies from `supabase/templates/`). Do **not** run `npx supabase config push` with this file as is: it uploads the whole `[auth]` section and would reset prod Site URL and Redirect URLs to localhost.
-- Configure custom SMTP (the default Supabase SMTP is rate-limited and sends only to team members).
 - Enable email confirmations.
+- Check with an address outside the Supabase organization: register and open the letter in the same browser → signed in on the `web.app` site; then request a password reset and open that letter in the same browser → `/reset-password` on the `web.app` site. Check the spam folder too. If a letter does not arrive, see Dashboard -> Logs -> Auth.
 
 **Rules:** the schema changes only through migrations (`supabase/migrations/`), never through Studio.
 
@@ -290,13 +306,13 @@ npx supabase migration new <name>  # new migration
    ```bash
    flutter build web --release --dart-define-from-file=env/prod.json
    ```
-7. **Auth settings.** Set them in the Dashboard, not from `config.toml`: see «Prod auth checklist» in [Local backend](#local-backend-supabase). Site URL and Redirect URLs need the hosting domain (card 0.6); until then prod email links point to the default Site URL.
+7. **Auth settings.** Set them in the Dashboard, not from `config.toml`: see «Prod auth checklist» in [Local backend](#local-backend-supabase). Until Site URL is set, prod email links point to the default Site URL.
 8. **Per-release routine.** After a merged PR that changes migrations, functions or function secrets, its author updates `main`:
    ```bash
    git switch main
    git pull --ff-only
    ```
-   Then apply what the PR changed, always in the order migrations → secrets → functions → web build, and tell the other developer:
+   Then apply what the PR changed, always in the order migrations → secrets → functions → [web build](#web-hosting-firebase), and tell the other developer:
    - migrations: step 3;
    - a new or changed secret: step 4 (from `supabase/functions/.env.prod.local`, never the dev `.env`);
    - a changed function: step 5 for that function;
@@ -325,6 +341,53 @@ npx supabase migration new <name>  # new migration
 - change the schema in prod Studio;
 - put TMDB, service role or VAPID private keys into Flutter code, `env/*.json` or git (they live only in `supabase secrets` and the gitignored local env files: `supabase/functions/.env` for dev, `supabase/functions/.env.prod.local` for prod).
 
+## Web hosting (Firebase)
+
+The web app is served by Firebase Hosting at `https://the-double-cinema.web.app`. `firebase.json` holds the rules: every unknown path returns `index.html` (SPA rewrite) and every file is sent with `Cache-Control: no-cache`, because Flutter file names have no content hash and a cached copy would mix old and new files. The headers also forbid embedding the app in other sites (`frame-ancestors`) and MIME sniffing (`nosniff`). Deploys are manual. Run every command from the repo root.
+
+**First-time setup (once per machine):**
+
+1. Install Node 22+ (needed only for the Firebase CLI, which is run through `npx` and is not a project dependency).
+2. Get access to the Firebase project: the owner invites the second developer in Firebase console → Project settings → Users and permissions.
+3. Fill `env/prod.json` as described in [Production deploy](#production-deploy-supabase-cloud), step 6.
+4. In a separate terminal (not an AI assistant's shell), log in:
+   ```bash
+   npx firebase-tools@16 login
+   ```
+
+The project id is stored in `.firebaserc` in the repo root (public, not a secret):
+
+```json
+{
+  "projects": { "default": "the-double-cinema" }
+}
+```
+
+**Deploy** from an up-to-date `main` with a clean working tree, after the backend changes of the release are deployed:
+
+```bash
+git switch main
+git pull --ff-only
+git status
+npx firebase-tools@16 deploy --only hosting
+```
+
+The `predeploy` hook first runs `node tool/check_prod_env.js`: it stops the deploy if `env/prod.json` is missing, `SUPABASE_URL` does not start with `https://` or the key is still the placeholder. Then it runs `flutter build web --release --dart-define-from-file env/prod.json`, so a dev or phone build left in `build/web` is never uploaded. Keep the space in the hook: with `=` the Firebase CLI on Windows takes the whole command for a variable assignment, silently skips the build and uploads the old `build/web`. The deploy log must show `Built build\web`.
+
+**Check after deploy:** open `/`, open `/title/123` directly (the app renders its own page, not a hosting 404), then reload the tab.
+
+**Check the hosting rules locally** after any web build (the emulator does not run `predeploy`; it serves what is in `build/web`, by default at http://localhost:5000):
+
+```bash
+npx firebase-tools@16 emulators:start --only hosting --project demo-cinema
+```
+
+**Rollback:** Firebase console → Hosting → release history → pick the previous release → Rollback.
+
+**Free-plan limits:** 10 GB of storage and 10 GB of data transfer per month (the Firebase pricing page states the transfer limit as 360 MB per day; plan for the stricter one). Over the transfer limit the site is disabled until the next month; over the storage limit new deploys fail until old releases are deleted. Video, TMDB images and Supabase requests do not go through the hosting.
+
+**Known behavior:** a request for a missing file also returns `index.html` with status 200.
+
 ## Lints
 
 `analysis_options.yaml` includes `package:very_good_analysis/analysis_options.yaml`. Generated files (`*.g.dart`, `*.freezed.dart`) and platform folders are excluded. Code must pass `flutter analyze` with no issues. Deviations from `very_good_analysis`: `public_member_api_docs` is off (app code, not a package) and `unnecessary_type_name_in_constructor` is off — constructors use the classic `const ClassName({super.key})` form, not the Dart 3.13 `const new(...)` form. All other Dart 3.13 features are fine to use.
@@ -340,6 +403,7 @@ flutter test                                            # unit + widget tests
 flutter drive --driver=test_driver/integration_test.dart \
   --target=integration_test/app_smoke_test.dart -d chrome   # e2e (needs chromedriver on :4444)
 flutter build web --release --dart-define-from-file=env/prod.json   # production build
+npx firebase-tools@16 deploy --only hosting            # build + deploy to Firebase Hosting
 npx supabase start                                      # local backend
 npx supabase db reset                                   # re-apply migrations + seed
 ```
