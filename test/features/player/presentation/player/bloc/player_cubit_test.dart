@@ -31,6 +31,7 @@ void main() {
     format: VideoFormat.mp4,
   );
   const ready = PlayerState(status: PlayerReady());
+  final loaded = ready.copyWith(source: hls);
 
   late FakeVideoSourceRepository repository;
   late FakeEpisodeNavigationRepository navigation;
@@ -120,7 +121,7 @@ void main() {
     'TC4: load plays only the first source',
     build: build,
     act: (cubit) => cubit.load(),
-    expect: () => const [PlayerState(), ready],
+    expect: () => [const PlayerState(), loaded],
     verify: (_) {
       expect(repository.requests, [const EpisodeTarget(7)]);
       expect(engine.loaded, [hls]);
@@ -146,11 +147,11 @@ void main() {
       repository.failure = null;
       await cubit.load();
     },
-    expect: () => const [
-      PlayerState(),
-      PlayerState(status: PlayerFailed(PlayerNetworkFailure())),
-      PlayerState(),
-      ready,
+    expect: () => [
+      const PlayerState(),
+      const PlayerState(status: PlayerFailed(PlayerNetworkFailure())),
+      const PlayerState(),
+      loaded,
     ],
   );
 
@@ -180,19 +181,17 @@ void main() {
       await Future<void>.delayed(Duration.zero);
     },
     skip: 2,
-    expect: () => const [
-      PlayerState(
-        status: PlayerReady(),
-        playback: PlaybackSnapshot(
+    expect: () => [
+      loaded.copyWith(
+        playback: const PlaybackSnapshot(
           isPlaying: true,
           position: Duration(seconds: 10),
           duration: Duration(seconds: 60),
           bufferedEnd: Duration(seconds: 25),
         ),
       ),
-      PlayerState(
-        status: PlayerReady(),
-        playback: PlaybackSnapshot(
+      loaded.copyWith(
+        playback: const PlaybackSnapshot(
           isPlaying: true,
           isBuffering: false,
           position: Duration(seconds: 10),
@@ -212,8 +211,8 @@ void main() {
       await Future<void>.delayed(Duration.zero);
     },
     skip: 2,
-    expect: () => const [
-      PlayerState(status: PlayerFailed(PlayerPlaybackFailure())),
+    expect: () => [
+      loaded.copyWith(status: const PlayerFailed(PlayerPlaybackFailure())),
     ],
   );
 
@@ -416,9 +415,9 @@ void main() {
 
     expect(
       cubit.state,
-      const PlayerState(
-        status: PlayerReady(),
-        navigation: EpisodeNavigation(previousId: 4, nextId: 6),
+      ready.copyWith(
+        source: sourceOf(5),
+        navigation: const EpisodeNavigation(previousId: 4, nextId: 6),
       ),
     );
     expect(navigation.requests, [5]);
@@ -431,7 +430,7 @@ void main() {
     await cubit.load();
     await Future<void>.delayed(Duration.zero);
 
-    expect(cubit.state, ready);
+    expect(cubit.state, loaded);
     expect(navigation.requests, isEmpty);
   });
 
@@ -444,7 +443,7 @@ void main() {
     await cubit.load();
     await Future<void>.delayed(Duration.zero);
 
-    expect(cubit.state, ready);
+    expect(cubit.state, loaded);
     expect(engine.playCalls, 1);
   });
 
@@ -466,9 +465,9 @@ void main() {
     expect(states.first, const PlayerState(status: PlayerReady()));
     expect(
       states.last,
-      const PlayerState(
-        status: PlayerReady(),
-        navigation: EpisodeNavigation(previousId: 5, nextId: 7),
+      ready.copyWith(
+        source: sourceOf(6),
+        navigation: const EpisodeNavigation(previousId: 5, nextId: 7),
       ),
     );
     expect(cubit.target, const EpisodeTarget(6));
@@ -482,6 +481,26 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     expect(states, isEmpty);
+  });
+
+  test('TC232: switching the episode clears the source until the new one is '
+      'ready', () async {
+    stubEpisode(5, EpisodeNavigation.none);
+    stubEpisode(6, EpisodeNavigation.none);
+    final cubit = buildFor(const EpisodeTarget(5));
+    addTearDown(cubit.close);
+    await cubit.load();
+    final sources = <VideoSource?>[];
+    final subscription = cubit.stream.listen(
+      (state) => sources.add(state.source),
+    );
+    addTearDown(subscription.cancel);
+
+    await cubit.open(const EpisodeTarget(6));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(sources.first, isNull);
+    expect(sources.last, sourceOf(6));
   });
 
   test('TC177: switching from a ready episode never emits PlayerLoading, '

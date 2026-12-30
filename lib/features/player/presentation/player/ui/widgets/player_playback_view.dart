@@ -38,6 +38,7 @@ class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
   Timer? _hideTimer;
   bool _controlsVisible = true;
   bool _pointerOverBar = false;
+  bool _isScrubbing = false;
 
   @override
   void initState() {
@@ -61,13 +62,23 @@ class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
     _pointerOverBar = false;
   }
 
+  void _onScrubStart() {
+    _isScrubbing = true;
+    _hideTimer?.cancel();
+  }
+
+  void _onScrubEnd() {
+    _isScrubbing = false;
+    _scheduleHide();
+  }
+
   void _toggleFullscreen() {
     unawaited(context.read<PlayerCubit>().toggleFullscreen());
   }
 
   void _scheduleHide([Duration delay = _hideDelay]) {
     _hideTimer?.cancel();
-    if (_pointerOverBar) return;
+    if (_pointerOverBar || _isScrubbing) return;
     if (!context.read<PlayerCubit>().state.playback.isPlaying) return;
     _hideTimer = Timer(delay, () {
       if (!mounted) return;
@@ -94,6 +105,7 @@ class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
   }
 
   void _onTouchTap() {
+    if (_isScrubbing) return;
     if (_controlsVisible) {
       _hide();
     } else {
@@ -198,6 +210,8 @@ class _PlayerPlaybackViewState extends State<PlayerPlaybackView> {
                               playback: playback,
                               isFullscreen: isFullscreen,
                               navigation: navigation,
+                              onScrubStart: _onScrubStart,
+                              onScrubEnd: _onScrubEnd,
                             ),
                           ),
                         ),

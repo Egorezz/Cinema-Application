@@ -17,6 +17,8 @@ class PlayerControlsBar extends StatelessWidget {
     required this._playback,
     required this._isFullscreen,
     required this._navigation,
+    required this._onScrubStart,
+    required this._onScrubEnd,
     super.key,
   });
 
@@ -30,6 +32,8 @@ class PlayerControlsBar extends StatelessWidget {
   final PlaybackSnapshot _playback;
   final bool _isFullscreen;
   final EpisodeNavigation _navigation;
+  final VoidCallback _onScrubStart;
+  final VoidCallback _onScrubEnd;
 
   @override
   Widget build(BuildContext context) {
@@ -92,6 +96,8 @@ class PlayerControlsBar extends StatelessWidget {
                         duration: _playback.duration,
                         bufferedEnd: _playback.bufferedEnd,
                         onSeek: cubit.seek,
+                        onScrubStart: _onScrubStart,
+                        onScrubEnd: _onScrubEnd,
                       ),
                       Row(
                         children: [

@@ -15,6 +15,8 @@ import 'package:cinema_app/features/player/presentation/player/bloc/episode_pick
 import 'package:cinema_app/features/player/presentation/player/bloc/episode_picker_state.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_state.dart';
+import 'package:cinema_app/features/player/presentation/player/bloc/seek_preview_cubit.dart';
+import 'package:cinema_app/features/player/presentation/player/bloc/seek_preview_state.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/player_page.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_controls_fade.dart';
 import 'package:cinema_app/features/player/presentation/player/ui/widgets/player_surface.dart';
@@ -31,6 +33,9 @@ class _MockPlayerCubit extends MockCubit<PlayerState> implements PlayerCubit;
 class _MockEpisodePickerCubit extends MockCubit<EpisodePickerState>
     implements EpisodePickerCubit;
 
+class _MockSeekPreviewCubit extends MockCubit<SeekPreviewState>
+    implements SeekPreviewCubit;
+
 void main() {
   const playback = PlaybackSnapshot(
     isBuffering: false,
@@ -42,6 +47,7 @@ void main() {
 
   late _MockPlayerCubit cubit;
   late _MockEpisodePickerCubit picker;
+  late _MockSeekPreviewCubit preview;
 
   setUpAll(() => registerFallbackValue(Duration.zero));
 
@@ -70,12 +76,21 @@ void main() {
       ),
     ).thenAnswer((_) async {});
     when(() => picker.retry()).thenAnswer((_) async {});
+    preview = _MockSeekPreviewCubit();
+    when(() => preview.viewType).thenReturn('fake-seek-preview');
+    when(() => preview.viewParams).thenReturn('fake-seek-preview-0');
+    whenListen(
+      preview,
+      const Stream<SeekPreviewState>.empty(),
+      initialState: const SeekPreviewState(),
+    );
   });
 
   Widget buildPage() => MultiBlocProvider(
     providers: [
       BlocProvider<PlayerCubit>.value(value: cubit),
       BlocProvider<EpisodePickerCubit>.value(value: picker),
+      BlocProvider<SeekPreviewCubit>.value(value: preview),
     ],
     child: const PlayerPage(),
   );
@@ -758,6 +773,164 @@ void main() {
 
     expect(controlsShown(tester), isFalse);
   });
+
+  testWidgets('TC233: hovering the seek bar previews the point under the '
+      'mouse without seeking, leaving it hides the preview', (tester) async {
+    await pumpPage(tester, readyState);
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(gesture.removePointer);
+    await gesture.addPointer(location: besideCenterControls(tester));
+
+    await gesture.moveTo(tester.getCenter(seekSlider));
+    await tester.pump();
+
+    final shown =
+        verify(() => preview.show(captureAny())).captured.last as Duration;
+    expect(
+      shown.inMilliseconds,
+      closeTo(playback.duration.inMilliseconds / 2, 1000),
+    );
+    verifyNever(() => preview.hide());
+
+    await gesture.moveTo(besideCenterControls(tester));
+    await tester.pump();
+
+    verify(() => preview.hide()).called(1);
+    verifyNever(() => cubit.seek(any()));
+  });
+
+  for (final kind in const [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
+    testWidgets('TC234: dragging the thumb (${kind.name}) moves the preview, '
+        'release hides it and seeks once', (tester) async {
+      await pumpPage(tester, readyState);
+      final gesture = await tester.startGesture(
+        tester.getCenter(seekSlider),
+        kind: kind,
+      );
+      await gesture.moveBy(const Offset(30, 0));
+      await tester.pump();
+      final first =
+          verify(() => preview.show(captureAny())).captured.last as Duration;
+      await gesture.moveBy(const Offset(30, 0));
+      await tester.pump();
+      final second =
+          verify(() => preview.show(captureAny())).captured.last as Duration;
+
+      expect(second, greaterThan(first));
+      if (kind == PointerDeviceKind.mouse) {
+        await gesture.moveBy(const Offset(0, -200));
+        await tester.pump();
+      }
+      verifyNever(() => preview.hide());
+      verifyNever(() => cubit.seek(any()));
+
+      await gesture.up();
+      await tester.pump();
+
+      verifyInOrder([() => preview.hide(), () => cubit.seek(second)]);
+      verifyNever(() => cubit.seek(any()));
+    });
+
+    testWidgets('TC235: a held thumb (${kind.name}) keeps the controls, after '
+        'release they hide in 3 s', (tester) async {
+      await pumpPage(tester, playingState);
+      final gesture = await tester.startGesture(
+        tester.getCenter(seekSlider),
+        kind: kind,
+      );
+      addTearDown(gesture.removePointer);
+      await gesture.moveBy(const Offset(30, 0));
+      if (kind == PointerDeviceKind.mouse) {
+        await gesture.moveTo(besideCenterControls(tester));
+      }
+      await tester.pump(const Duration(seconds: 10));
+
+      expect(controlsShown(tester), isTrue);
+
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 2900));
+
+      expect(controlsShown(tester), isTrue);
+
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(controlsShown(tester), isFalse);
+    });
+  }
+
+  testWidgets('TC246: releasing the mouse over the seek bar keeps the preview '
+      'at the cursor until it leaves the bar', (tester) async {
+    await pumpPage(tester, readyState);
+    final center = tester.getCenter(seekSlider);
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(gesture.removePointer);
+    await gesture.addPointer(location: besideCenterControls(tester));
+    await gesture.moveTo(center);
+    await gesture.down(center);
+    await gesture.moveBy(const Offset(30, 0));
+    await tester.pump();
+    clearInteractions(preview);
+
+    await gesture.up();
+    await tester.pump();
+
+    final sought =
+        verify(() => cubit.seek(captureAny())).captured.single as Duration;
+    final shown =
+        verify(() => preview.show(captureAny())).captured.single as Duration;
+    expect(shown.inMilliseconds, closeTo(sought.inMilliseconds, 1000));
+    verifyNever(() => preview.hide());
+
+    await gesture.moveTo(besideCenterControls(tester));
+    await tester.pump();
+
+    verify(() => preview.hide()).called(1);
+  });
+
+  testWidgets('TC249: a second finger tap on the video while the thumb is '
+      'held keeps the controls', (tester) async {
+    await pumpPage(tester, playingState);
+    final drag = await tester.startGesture(tester.getCenter(seekSlider));
+    await drag.moveBy(const Offset(30, 0));
+    await tester.pump();
+
+    await tester.tapAt(besideCenterControls(tester), pointer: 99);
+    await tester.pump(kDoubleTapTimeout);
+    await tester.pump();
+
+    expect(controlsShown(tester), isTrue);
+
+    await drag.up();
+    await tester.pump();
+  });
+
+  for (final size in const [Size(360, 780), Size(1280, 720)]) {
+    testWidgets('TC237:at ${size.width.toInt()}x${size.height.toInt()} the '
+        'preview at both ends stays on the screen above the slider', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final position in [Duration.zero, playback.duration]) {
+        whenListen(
+          preview,
+          const Stream<SeekPreviewState>.empty(),
+          initialState: SeekPreviewState(position: position),
+        );
+        await pumpPage(tester, readyState);
+
+        final rect = tester.getRect(
+          find.byKey(const Key('player_seek_preview')),
+        );
+        final screen = Offset.zero & size;
+        expect(screen.expandToInclude(rect), screen);
+        expect(rect.bottom, lessThan(tester.getRect(seekSlider).top));
+      }
+    });
+  }
 
   testWidgets('TC55: a tap where hidden controls were goes to the video and '
       'shows them', (tester) async {

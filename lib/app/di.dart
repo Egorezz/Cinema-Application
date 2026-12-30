@@ -41,6 +41,7 @@ import 'package:cinema_app/features/catalog/domain/usecases/get_popular_titles.d
 import 'package:cinema_app/features/catalog/domain/usecases/get_titles_page.dart';
 import 'package:cinema_app/features/catalog/presentation/home/bloc/home_cubit.dart';
 import 'package:cinema_app/features/catalog/presentation/titles/bloc/titles_cubit.dart';
+import 'package:cinema_app/features/player/data/engine/frame_preview_engine_impl.dart';
 import 'package:cinema_app/features/player/data/engine/playback_engine_impl.dart';
 import 'package:cinema_app/features/player/data/fullscreen/fullscreen_service_impl.dart';
 import 'package:cinema_app/features/player/data/repositories/supabase_episode_navigation_repository_impl.dart';
@@ -50,6 +51,7 @@ import 'package:cinema_app/features/player/domain/entities/player_target.dart';
 import 'package:cinema_app/features/player/domain/repositories/episode_navigation_repository.dart';
 import 'package:cinema_app/features/player/domain/repositories/video_source_repository.dart';
 import 'package:cinema_app/features/player/domain/repositories/watch_progress_repository.dart';
+import 'package:cinema_app/features/player/domain/services/frame_preview_engine.dart';
 import 'package:cinema_app/features/player/domain/services/fullscreen_service.dart';
 import 'package:cinema_app/features/player/domain/services/playback_engine.dart';
 import 'package:cinema_app/features/player/domain/usecases/get_episode_navigation.dart';
@@ -58,6 +60,7 @@ import 'package:cinema_app/features/player/domain/usecases/get_watch_progress.da
 import 'package:cinema_app/features/player/domain/usecases/save_watch_progress.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/episode_picker_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
+import 'package:cinema_app/features/player/presentation/player/bloc/seek_preview_cubit.dart';
 import 'package:cinema_app/features/title/data/mappers/episode_mapper.dart';
 import 'package:cinema_app/features/title/data/mappers/watch_target_mapper.dart';
 import 'package:cinema_app/features/title/data/repositories/supabase_episodes_repository_impl.dart';
@@ -135,6 +138,7 @@ class AppDependencies {
       )
       ..registerSingleton<Clock>(const Clock())
       ..registerFactory<PlaybackEngine>(PlatformPlaybackEngineImpl.new)
+      ..registerFactory<FramePreviewEngine>(PlatformFramePreviewEngineImpl.new)
       ..registerFactory<FullscreenService>(PlatformFullscreenServiceImpl.new)
       ..registerLazySingleton<LinkShareService>(
         PlatformLinkShareServiceImpl.new,
@@ -355,6 +359,9 @@ class AppDependencies {
       ..registerLazySingleton(
         () =>
             SaveWatchProgress(repository: _locator<WatchProgressRepository>()),
+      )
+      ..registerFactory(
+        () => SeekPreviewCubit(engine: _locator<FramePreviewEngine>()),
       )
       ..registerFactoryParam<PlayerCubit, PlayerTarget, void>(
         (target, _) => PlayerCubit(

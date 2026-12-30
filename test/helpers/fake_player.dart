@@ -8,6 +8,7 @@ import 'package:cinema_app/features/player/domain/failures/player_failure.dart';
 import 'package:cinema_app/features/player/domain/repositories/episode_navigation_repository.dart';
 import 'package:cinema_app/features/player/domain/repositories/video_source_repository.dart';
 import 'package:cinema_app/features/player/domain/repositories/watch_progress_repository.dart';
+import 'package:cinema_app/features/player/domain/services/frame_preview_engine.dart';
 import 'package:cinema_app/features/player/domain/services/fullscreen_service.dart';
 import 'package:cinema_app/features/player/domain/services/playback_engine.dart';
 
@@ -164,6 +165,38 @@ class FakePlaybackEngine implements PlaybackEngine {
     disposeCalls++;
     await Future.wait([snapshotController.close(), failureController.close()]);
   }
+}
+
+class FakeFramePreviewEngine implements FramePreviewEngine {
+  final List<VideoSource> opened = [];
+  final List<({Duration position, Completer<Duration?> result})> requests = [];
+  int releaseCalls = 0;
+  int disposeCalls = 0;
+
+  @override
+  bool isSupported = true;
+
+  @override
+  String get viewType => 'fake-seek-preview';
+
+  @override
+  Object get viewParams => 'fake-seek-preview-0';
+
+  @override
+  void open(VideoSource source) => opened.add(source);
+
+  @override
+  Future<Duration?> showFrame(Duration position) {
+    final result = Completer<Duration?>();
+    requests.add((position: position, result: result));
+    return result.future;
+  }
+
+  @override
+  void release() => releaseCalls++;
+
+  @override
+  Future<void> dispose() async => disposeCalls++;
 }
 
 class FakeFullscreenService implements FullscreenService {
