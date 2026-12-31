@@ -14,10 +14,12 @@ class TitleHeaderActions extends StatelessWidget {
     required this._shareTitle,
     required this._sharePath,
     super.key,
+    this._seriesAction,
   });
 
   final String _shareTitle;
   final String _sharePath;
+  final Widget? _seriesAction;
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +43,7 @@ class TitleHeaderActions extends StatelessWidget {
       children: [
         if (hasWatchButton)
           const TitleWatchButton(key: Key('title_watch_button_slot')),
+        ?_seriesAction,
         TitleShareButton(
           onPressed: isSharing
               ? null

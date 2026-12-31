@@ -61,6 +61,12 @@ import 'package:cinema_app/features/player/domain/usecases/save_watch_progress.d
 import 'package:cinema_app/features/player/presentation/player/bloc/episode_picker_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/player_cubit.dart';
 import 'package:cinema_app/features/player/presentation/player/bloc/seek_preview_cubit.dart';
+import 'package:cinema_app/features/subscriptions/data/repositories/supabase_subscription_repository_impl.dart';
+import 'package:cinema_app/features/subscriptions/domain/repositories/subscription_repository.dart';
+import 'package:cinema_app/features/subscriptions/domain/usecases/get_subscription_status.dart';
+import 'package:cinema_app/features/subscriptions/domain/usecases/subscribe_to_series.dart';
+import 'package:cinema_app/features/subscriptions/domain/usecases/unsubscribe_from_series.dart';
+import 'package:cinema_app/features/subscriptions/presentation/shared/bloc/subscription/subscription_cubit.dart';
 import 'package:cinema_app/features/title/data/mappers/episode_mapper.dart';
 import 'package:cinema_app/features/title/data/mappers/watch_target_mapper.dart';
 import 'package:cinema_app/features/title/data/repositories/supabase_episodes_repository_impl.dart';
@@ -128,6 +134,9 @@ class AppDependencies {
       )
       ..registerSingleton<WatchProgressRepository>(
         SupabaseWatchProgressRepositoryImpl(client),
+      )
+      ..registerSingleton<SubscriptionRepository>(
+        SupabaseSubscriptionRepositoryImpl(client),
       );
   }
 
@@ -159,6 +168,7 @@ class AppDependencies {
     _registerCatalog();
     _registerTitle();
     _registerPlayer();
+    _registerSubscriptions();
   }
 
   Future<void> start() => _locator<SessionRepository>().restore();
@@ -372,6 +382,31 @@ class AppDependencies {
           saveWatchProgress: _locator<SaveWatchProgress>(),
           engine: _locator<PlaybackEngine>(),
           fullscreen: _locator<FullscreenService>(),
+        ),
+      );
+  }
+
+  void _registerSubscriptions() {
+    _locator
+      ..registerLazySingleton(
+        () => GetSubscriptionStatus(
+          repository: _locator<SubscriptionRepository>(),
+        ),
+      )
+      ..registerLazySingleton(
+        () => SubscribeToSeries(repository: _locator<SubscriptionRepository>()),
+      )
+      ..registerLazySingleton(
+        () => UnsubscribeFromSeries(
+          repository: _locator<SubscriptionRepository>(),
+        ),
+      )
+      ..registerFactoryParam<SubscriptionCubit, int, void>(
+        (titleId, _) => SubscriptionCubit(
+          titleId: titleId,
+          getSubscriptionStatus: _locator<GetSubscriptionStatus>(),
+          subscribe: _locator<SubscribeToSeries>(),
+          unsubscribe: _locator<UnsubscribeFromSeries>(),
         ),
       );
   }

@@ -90,6 +90,7 @@ void main() {
     Size size = const Size(800, 1200),
     String location = '/title/7',
     ValueListenable<String?>? viewer,
+    Widget Function(TitleDetails details)? seriesActionBuilder,
   }) async {
     final viewerId = viewer ?? ValueNotifier<String?>(null);
     tester.view
@@ -122,6 +123,7 @@ void main() {
                     watchRequests.add((titleId, type));
                     return watchButtonCubit;
                   },
+                  seriesActionBuilder: seriesActionBuilder,
                   viewerId: id,
                   selectedSeason: int.tryParse(
                     state.uri.queryParameters[AppRoutes.seasonParam] ?? '',
@@ -588,4 +590,28 @@ void main() {
       expect(shareService.calls.single.path, expected);
     });
   }
+
+  testWidgets('7.8-TC17: the series action is shown in the header for a series '
+      'and never built for a movie', (tester) async {
+    final built = <TitleDetails>[];
+    Widget buildAction(TitleDetails details) {
+      built.add(details);
+      return const SizedBox(key: Key('series_action'));
+    }
+
+    await pumpPage(tester, movie, seriesActionBuilder: buildAction);
+
+    expect(built, isEmpty);
+
+    await pumpPage(tester, success, seriesActionBuilder: buildAction);
+
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('title_header')),
+        matching: find.byKey(const Key('series_action')),
+      ),
+      findsOneWidget,
+    );
+    expect(built.toSet(), {full});
+  });
 }

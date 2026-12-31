@@ -24,6 +24,7 @@ class TitlePage extends StatelessWidget {
     required this._episodesCubitFactory,
     required this._watchButtonCubitFactory,
     super.key,
+    this._seriesActionBuilder,
     this._viewerId,
     this._selectedSeason,
     this._headerActions = const [],
@@ -31,6 +32,7 @@ class TitlePage extends StatelessWidget {
 
   final EpisodesCubitFactory _episodesCubitFactory;
   final WatchButtonCubitFactory _watchButtonCubitFactory;
+  final Widget Function(TitleDetails details)? _seriesActionBuilder;
   final String? _viewerId;
   final int? _selectedSeason;
   final List<Widget> _headerActions;
@@ -111,6 +113,9 @@ class TitlePage extends StatelessWidget {
                         },
                         child: TitleHeaderActions(
                           shareTitle: details.title,
+                          seriesAction: details.type == TitleType.series
+                              ? _seriesActionBuilder?.call(details)
+                              : null,
                           sharePath: AppRoutes.titleLocation(
                             details.id,
                             season: _sharedSeason(details),
