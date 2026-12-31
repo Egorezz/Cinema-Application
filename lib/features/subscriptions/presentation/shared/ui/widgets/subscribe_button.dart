@@ -7,12 +7,14 @@ class SubscribeButton extends StatelessWidget {
     required this._isSubscribed,
     required this._onPressed,
     super.key,
+    this._label,
   });
 
   static const _iconSize = 18.0;
 
   final bool _isSubscribed;
   final VoidCallback? _onPressed;
+  final String? _label;
 
   @override
   Widget build(BuildContext context) {
@@ -29,12 +31,13 @@ class SubscribeButton extends StatelessWidget {
         size: _iconSize,
       ),
       label: Text(
-        _isSubscribed
-            ? SubscriptionStrings.subscribed
-            : SubscriptionStrings.subscribe,
+        _label ??
+            (_isSubscribed
+                ? SubscriptionStrings.subscribed
+                : SubscriptionStrings.subscribe),
       ),
     );
-    if (!_isSubscribed) return button;
+    if (!_isSubscribed || _label != null) return button;
     return Tooltip(message: SubscriptionStrings.unsubscribe, child: button);
   }
 }

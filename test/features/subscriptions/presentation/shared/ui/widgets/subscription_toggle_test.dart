@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cinema_app/core/l10n/strings.dart';
 import 'package:cinema_app/core/l10n/subscription_strings.dart';
@@ -114,7 +116,6 @@ void main() {
 
   for (final (name, state) in const [
     ('loading', SubscriptionState()),
-    ('failure', SubscriptionState(status: SubscriptionStatus.failure)),
     ('not subscribed', notSubscribed),
   ]) {
     testWidgets('7.8-TC15: an ended series shows only the label ($name)', (
@@ -135,8 +136,57 @@ void main() {
     await pumpToggle(tester, subscribed, isEnded: true);
 
     expect(find.text(SubscriptionStrings.seriesEnded), findsOneWidget);
-    await tester.tap(find.text(SubscriptionStrings.subscribed));
+    await tester.tap(find.text(SubscriptionStrings.unsubscribe));
 
     verify(() => cubit.toggle()).called(1);
   });
+
+  for (final (testCase, name, result, isButtonShown) in const [
+    ('TC22', 'successful', notSubscribed, false),
+    (
+      'TC23',
+      'failed',
+      SubscriptionState(
+        status: SubscriptionStatus.ready,
+        isSubscribed: true,
+        saveFailure: SubscriptionUnknownFailure(),
+      ),
+      true,
+    ),
+  ]) {
+    testWidgets('7.8-$testCase: on an ended series a pending unsubscribe keeps '
+        'the disabled button until a $name result', (tester) async {
+      final changes = StreamController<SubscriptionState>();
+      addTearDown(changes.close);
+      await pumpToggle(
+        tester,
+        subscribed,
+        isEnded: true,
+        changes: changes.stream,
+      );
+
+      changes.add(
+        const SubscriptionState(
+          status: SubscriptionStatus.ready,
+          isSaving: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(SubscriptionStrings.unsubscribe), findsOneWidget);
+      expect(tester.widget<OutlinedButton>(button).enabled, isFalse);
+
+      changes.add(result);
+      await tester.pumpAndSettle();
+
+      expect(find.text(SubscriptionStrings.seriesEnded), findsOneWidget);
+      if (isButtonShown) {
+        expect(find.text(SubscriptionStrings.unsubscribe), findsOneWidget);
+        expect(tester.widget<OutlinedButton>(button).enabled, isTrue);
+        expect(find.text(SubscriptionStrings.saveFailed), findsOneWidget);
+      } else {
+        expect(button, findsNothing);
+      }
+    });
+  }
 }

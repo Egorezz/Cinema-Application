@@ -94,4 +94,20 @@ void main() {
     expect(find.byKey(const Key('subscribe_button')), findsNothing);
     expect(requests, isEmpty);
   });
+
+  testWidgets('7.8-TC15: a failed load on an ended series shows the label and '
+      'a retry', (tester) async {
+    when(
+      () => cubit.state,
+    ).thenReturn(const SubscriptionState(status: SubscriptionStatus.failure));
+    await pumpAction(tester, viewerId: 'u1', isEnded: true);
+
+    expect(find.text(SubscriptionStrings.seriesEnded), findsOneWidget);
+    expect(find.byKey(const Key('subscribe_button')), findsNothing);
+    verify(() => cubit.load()).called(1);
+
+    await tester.tap(find.byKey(const Key('subscription_retry')));
+
+    verify(() => cubit.load()).called(1);
+  });
 }

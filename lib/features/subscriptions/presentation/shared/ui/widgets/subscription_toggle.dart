@@ -37,19 +37,13 @@ class SubscriptionToggle extends StatelessWidget {
           previous.saveFailure != current.saveFailure,
       listener: _showSaveFailure,
       builder: (context, state) {
-        final button = SubscribeButton(
-          isSubscribed: state.isSubscribed,
-          onPressed: state.isSaving ? null : cubit.toggle,
-        );
-        return switch (state.status) {
-          SubscriptionStatus.ready when _isEnded && state.isSubscribed => Wrap(
-            spacing: AppSpacing.s,
-            runSpacing: AppSpacing.s,
-            alignment: isMobile ? WrapAlignment.center : WrapAlignment.start,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [const SeriesEndedLabel(), button],
-          ),
-          _ when _isEnded => const SeriesEndedLabel(),
+        final hasEndedAction = switch (state.status) {
+          SubscriptionStatus.loading => false,
+          SubscriptionStatus.failure => true,
+          SubscriptionStatus.ready => state.isSubscribed || state.isSaving,
+        };
+        if (_isEnded && !hasEndedAction) return const SeriesEndedLabel();
+        final action = switch (state.status) {
           SubscriptionStatus.loading => const Skeleton(
             key: Key('subscription_skeleton'),
             width: _skeletonWidth,
@@ -67,8 +61,20 @@ class SubscriptionToggle extends StatelessWidget {
             ),
             icon: const Icon(Icons.refresh),
           ),
-          SubscriptionStatus.ready => button,
+          SubscriptionStatus.ready => SubscribeButton(
+            isSubscribed: _isEnded || state.isSubscribed,
+            onPressed: state.isSaving ? null : cubit.toggle,
+            label: _isEnded ? SubscriptionStrings.unsubscribe : null,
+          ),
         };
+        if (!_isEnded) return action;
+        return Wrap(
+          spacing: AppSpacing.s,
+          runSpacing: AppSpacing.s,
+          alignment: isMobile ? WrapAlignment.center : WrapAlignment.start,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [const SeriesEndedLabel(), action],
+        );
       },
     );
   }
